@@ -442,6 +442,7 @@ const CLAVES_PC = [
   ['CARRERA_CLAVE', 'Contraseña de la clave de subida de la Carrera', 'Está en 00 - Firmas, Datos de la clave'],
   ['CARIMAGE_API_KEY', 'Clave de Car Image API (fotos de autos de AutoMatch)', 'carimage.dev/dashboard con vikingzone3d → API key'],
   ['DEEPSEEK_API_KEY', 'Clave de DeepSeek (elige las fotos del catálogo de autos)', 'platform.deepseek.com → API keys'],
+  ['META_TOKEN_CORTO', 'Token corto de Meta (renueva la llave de Facebook e Instagram)', 'developers.facebook.com/tools/explorer → app VikingZone Publicador → Get User Access Token con pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish y business_management → Generate. Dura 1 hora: la PC lo usa al toque y lo borra'],
 ];
 async function verConf() {
   const c = $('conf'); c.hidden = !c.hidden; if (c.hidden) return;
@@ -460,7 +461,10 @@ document.addEventListener('click', async e => {
   try {
     const pub = await (await fetch('pc-publica.json?' + Date.now(), { cache: 'no-store' })).json();
     const pk = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: pub.n, e: pub.e, alg: 'RSA-OAEP', ext: true }, { name: 'RSA-OAEP', hash: 'SHA-1' }, false, ['encrypt']);
-    const cif = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pk, new TextEncoder().encode(v)))));
+    // RSA de 2048 solo cifra ~200 bytes: las claves largas (como el token de Meta) van en pedazos separados por punto.
+    const bytes = new TextEncoder().encode(v), partes = [];
+    for (let i = 0; i < bytes.length; i += 180) partes.push(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pk, bytes.slice(i, i + 180))))));
+    const cif = partes.join('.');
     const mk = await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', K), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const f = [...new Uint8Array(await crypto.subtle.sign('HMAC', mk, new TextEncoder().encode(n + '|' + cif)))].map(x => x.toString(16).padStart(2, '0')).join('');
     const r = await fetch('claves-pc.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'nombre=' + n + '&cifrado=' + encodeURIComponent(cif) + '&firma=' + f });
