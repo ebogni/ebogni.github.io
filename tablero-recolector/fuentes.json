@@ -185,7 +185,7 @@
       "estado": "En desarrollo",
       "totalUSD": 4500,
       "plan": "Anticipo USD 900 + 9 cuotas mensuales de USD 400, todo + IVA al dólar BNA del día de la factura",
-      "ahora": "Esperando el depósito del anticipo. Después: copia completa de la PC del ES Teck y arranque del módulo 1",
+      "ahora": "Anticipo cobrado el 01/12: $1.769.925 ($300 más que la factura). Separar: IVA $307.125 + IIBB ~$43.900 + Ganancias ~$365.600 a $511.900. Próximo: copia completa de la PC del ES Teck y arranque del módulo 1. Cuota 1 a facturar en ~30 días",
       "link": "https://vikingzone.app/exhale/consola/",
       "cuotas": [
         {
@@ -195,7 +195,8 @@
           "facturada": "2026-11-30",
           "totalARS": 1769625,
           "ivaARS": 307125,
-          "cobrada": null
+          "cobrada": "2026-12-01",
+          "recibidoARS": 1769925
         },
         {
           "n": "Cuota 1",
@@ -234,29 +235,51 @@
           "usd": 400
         }
       ],
-      "modulos": [
-        {
-          "n": "Módulo 1 · ES Teck: lector de la base, consola 3D e informes PDF",
-          "estado": "Por arrancar"
-        },
-        {
-          "n": "Módulo 2 · Turnos",
-          "estado": "Pendiente"
-        },
-        {
-          "n": "Portal de pacientes con membresías y pagos",
-          "estado": "Pendiente"
-        },
-        {
-          "n": "Integración VALD",
-          "estado": "Pendiente"
-        },
-        {
-          "n": "Página web",
-          "estado": "Pendiente"
-        }
-      ],
-      "visto": "2026-11-30"
+      "visto": "2026-12-01",
+      "avance": {
+        "pct": 19,
+        "hechas": 6,
+        "total": 31,
+        "modulos": [
+          {
+            "n": "Etapa 0 · Preparación y propuesta",
+            "hechas": 6,
+            "total": 6,
+            "pct": 100
+          },
+          {
+            "n": "Módulo 1 · ES Teck: lector, consola 3D e informes PDF",
+            "hechas": 0,
+            "total": 10,
+            "pct": 0
+          },
+          {
+            "n": "Módulo 2 · Turnos",
+            "hechas": 0,
+            "total": 4,
+            "pct": 0
+          },
+          {
+            "n": "Módulo 3 · Portal de pacientes, membresías y pagos",
+            "hechas": 0,
+            "total": 5,
+            "pct": 0
+          },
+          {
+            "n": "Módulo 4 · Integración VALD",
+            "hechas": 0,
+            "total": 3,
+            "pct": 0
+          },
+          {
+            "n": "Módulo 5 · Página web",
+            "hechas": 0,
+            "total": 3,
+            "pct": 0
+          }
+        ],
+        "siguiente": "1.1 Copia completa (imagen) del disco de la PC del ES Teck"
+      }
     }
   ]
 }

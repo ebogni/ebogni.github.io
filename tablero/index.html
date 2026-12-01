@@ -382,11 +382,13 @@ function fichaProyecto(p) {
   const est = c => c.cobrada ? `<span class="chip bien">Cobrada ${fd(c.cobrada).slice(0, 5)}</span>` : c.facturada ? `<span class="chip espera">Facturada · esperando pago</span>` : '<span class="chip">Pendiente</span>';
   const fila = c => `<div class="fila ${c.cobrada ? 'bien' : ''}"><span class="n">${esc(c.n)} ${est(c)}</span><span class="v">${ud(c.usd)}<small>+ IVA</small></span>${c.factura || c.totalARS ? `<span class="x"><span>${esc(c.factura || '')}${c.facturada ? ' del ' + fd(c.facturada) : ''}</span>${c.totalARS ? `<span>${ars(c.totalARS)} (IVA ${ars(c.ivaARS)})</span>` : ''}</span>` : ''}</div>`;
   const cuotasG = `<div class="cuotas">${C.map(c => `<i class="${c.cobrada ? 'bien' : c.facturada ? 'espera' : ''}" title="${esc(c.n)}: ${ud(c.usd)}"></i>`).join('')}</div>`;
-  const M = p.modulos || [], listos = M.filter(m => /listo|entregad/i.test(m.estado)).length;
+  const M = p.modulos || [], listos = M.filter(m => /listo|entregad/i.test(m.estado)).length, AV = p.avance;
+  const desarrollo = AV ? `<h3>Desarrollo · ${AV.pct}%</h3>${progreso(AV.hechas, AV.total, AV.hechas + ' de ' + AV.total + ' tareas hechas', 'var(--azul)')}${AV.siguiente ? `<div class="cuando">Siguiente: ${esc(AV.siguiente)}</div>` : ''}${AV.modulos.map(m => `<div class="fila ${m.pct === 100 ? 'bien' : ''}"><span class="n">${esc(m.n)}</span><span class="v">${m.pct}%<small>${m.hechas}/${m.total}</small></span><span class="x" style="display:block">${progreso(m.hechas, m.total, '', m.pct === 100 ? 'var(--sube)' : 'var(--azul)')}</span></div>`).join('')}` : '';
   return `<section class="card proy"><h2>💼 ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.nombre)} ↗</a>` : esc(p.nombre)}<small>${esc(p.estado || '')}</small></h2>
     <div class="cli">${esc(p.cliente || '')}</div>
     <div class="dos">${dona([{ n: 'Cobrado', v: cob, c: '#3ecf7a', t: ud(cob), siempre: 1 }, { n: 'Falta cobrar', v: tot - cob, c: '#2f3546', t: ud(tot - cob), siempre: 1 }], Math.round(cob / (tot || 1) * 100) + '%', 'cobrado')}
-    ${M.length ? dona([{ n: 'Módulos listos', v: listos, c: '#6ea8ff', t: listos, siempre: 1 }, { n: 'Por hacer', v: M.length - listos, c: '#2f3546', t: M.length - listos, siempre: 1 }], listos + '/' + M.length, 'módulos') : ''}</div>
+    ${AV ? dona([{ n: 'Tareas hechas', v: AV.hechas, c: '#6ea8ff', t: AV.hechas, siempre: 1 }, { n: 'Por hacer', v: AV.total - AV.hechas, c: '#2f3546', t: AV.total - AV.hechas, siempre: 1 }], AV.pct + '%', 'desarrollo') : M.length ? dona([{ n: 'Módulos listos', v: listos, c: '#6ea8ff', t: listos, siempre: 1 }, { n: 'Por hacer', v: M.length - listos, c: '#2f3546', t: M.length - listos, siempre: 1 }], listos + '/' + M.length, 'módulos') : ''}</div>
+    ${desarrollo}
     <h3>Cuotas</h3>${cuotasG}
     ${p.ahora ? `<div class="ahora">👉 ${esc(p.ahora)}</div>` : ''}
     <div class="cuando" style="margin-top:8px">${esc(p.plan || '')}</div>
@@ -432,7 +434,7 @@ function pintar(D) {
     if (yt.length) m += ficha('youtube', '▶️', 'YouTube', num(yt.reduce((t, c) => t + (nro(c.valor) || 0), 0)), 'suscriptores en ' + yt.length + ' canales', chispa(serieH(H['youtube|' + (yt.find(c => /bogni/i.test(c.nombre)) || yt[0]).nombre]), '#ff6257'));
     if (PW.length) m += ficha('portales', '🌐', 'Juegos web', PW.filter(p => p.estado === 'bien' || /publicad/i.test(p.valor)).length + ' / ' + PW.length, 'publicados en portales', `<div class="puntos">${PW.map(p => `<i class="${p.estado || (/rechaz/i.test(p.valor) ? 'alerta' : '')}" title="${esc(p.portal)}: ${esc(p.valor)}"></i>`).join('')}</div>`);
     if (cam.length) m += ficha('camino', '🛠️', 'Apps en camino', cam.length, cam.map(c => esc(c.nombre.split(' (')[0])).join(' · '), '');
-    (D.proyectos || []).forEach((p, i) => { const C = p.cuotas || [], cob = C.filter(c => c.cobrada).reduce((t, c) => t + c.usd, 0), tot = p.totalUSD || C.reduce((t, c) => t + c.usd, 0); m += ficha('proy:' + i, '💼', p.nombre, ud(cob), 'cobrado de ' + ud(tot), progreso(cob, tot, Math.round(cob / (tot || 1) * 100) + '%', 'var(--sube)'), 'var(--sube)'); });
+    (D.proyectos || []).forEach((p, i) => { const C = p.cuotas || [], cob = C.filter(c => c.cobrada).reduce((t, c) => t + c.usd, 0), tot = p.totalUSD || C.reduce((t, c) => t + c.usd, 0); m += ficha('proy:' + i, '💼', p.nombre, ud(cob), 'cobrado de ' + ud(tot), progreso(cob, tot, Math.round(cob / (tot || 1) * 100) + '% cobrado', 'var(--sube)') + (p.avance ? progreso(p.avance.hechas, p.avance.total, p.avance.pct + '% desarrollado', 'var(--azul)') : ''), 'var(--sube)'); });
     h += `<h2 class="titulo">Tocá un proyecto para ver solo lo suyo</h2><div class="mosaicos">${m}</div>`;
     if (sugPend.length) h += `<div class="grilla">${tarjeta(sug, H)}</div>`;
   }
