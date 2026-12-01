@@ -100,6 +100,11 @@ body.moviendo{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .clave{border-top:1px solid var(--card2);padding:9px 0}.clave b{display:block}.clave small{opacity:.7}
 .clave .fila2{display:flex;gap:6px;margin-top:6px}.clave input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--card2);background:var(--bg);color:inherit}
 .clave button{background:#2f9e5a;border:none;color:#fff;font-weight:700;padding:8px 12px;border-radius:8px}.clave .ok{color:#2f9e5a}.clave .falta{color:#d97706}
+.pestanas{display:flex;gap:6px;margin:0 0 14px}.pestanas button{background:var(--card);border:1px solid var(--bd);color:var(--mu);font:inherit;font-weight:650;padding:8px 16px;border-radius:12px;cursor:pointer}.pestanas button.on{background:var(--oro);border-color:var(--oro);color:#111}
+.proys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.proy .cli{color:var(--mu);font-size:.88em;margin:-6px 0 10px}.proy .cob{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.proy .cob .v{font-size:1.9em;font-weight:800;color:var(--oro);font-variant-numeric:tabular-nums}.proy .cob .s{color:var(--mu)}
+.proy .barra{height:10px;background:var(--card2);border-radius:99px;overflow:hidden;margin:8px 0 4px}.proy .barra i{display:block;height:100%;background:var(--sube);border-radius:99px}
+.proy h3{font-size:.9em;color:var(--mu);margin:14px 0 2px;font-weight:650}.proy .ahora{background:var(--card2);border-radius:12px;padding:9px 12px;margin-top:10px;font-size:.92em}
 </style>
 </head>
 <body>
@@ -114,12 +119,15 @@ body.moviendo{cursor:grabbing;user-select:none;-webkit-user-select:none}
     <header><h1>📊 VikingZone</h1><div class="rango" id="rango" role="group" aria-label="Período"><button data-r="hoy">Hoy</button><button data-r="sem">7 días</button><button data-r="mes">Mes</button></div><button class="ctrl" id="btnConf" aria-label="Configuración">⚙️</button><button class="ctrl" id="btnAct" aria-label="Actualizar">↻</button><button class="ctrl" id="btnSalir">Salir</button></header>
     <p class="estado" id="estado"></p>
     <div id="avisos"></div>
+    <nav class="pestanas" id="pestanas"><button data-p="apps">📱 Apps</button><button data-p="proy">💼 Proyectos</button></nav>
+    <div id="proyectos" class="proys oculto"></div>
     <section class="card conf" id="conf" hidden>
       <h2>⚙️ Configuración · Claves de la PC</h2>
       <p class="conf-ayuda">Se cifran acá mismo con la llave de tu PC y viajan así: ni el servidor ni Claude las pueden leer. Tu PC las guarda en el Administrador de credenciales de Windows en menos de un minuto (tiene que estar prendida).</p>
       <div id="confLista"></div>
       <p class="conf-ayuda" id="confPc"></p>
     </section>
+    <div id="vistaApps">
     <div id="arriba">
       <div class="bloque" data-k="kpis"><div class="cuando" id="cuandoKpis"></div><div class="kpis" id="kpis"></div></div>
       <div class="bloque" data-k="ingresos"><section class="card ingresos" id="ingresos" hidden></section></div>
@@ -128,6 +136,7 @@ body.moviendo{cursor:grabbing;user-select:none;-webkit-user-select:none}
     </div>
     <p class="ayuda">Arrastrá cualquier panel desde <b>⠿</b> para cambiarlo de lugar (queda guardado en este dispositivo).</p>
     <div class="grilla" id="grilla"></div>
+    </div>
     <div id="gracias" hidden><div class="caja">
       <b id="grQuien">Agradecer</b>
       <textarea id="grTexto" placeholder="Escribí tu mensaje en castellano. Ej.: ¡Gracias por descargar mi modelo! Si lo imprimís, me encantaría ver una foto."></textarea>
@@ -293,7 +302,35 @@ function ordenable(cont, clave) {
   }
 }
 const rf = id => `<button class="rf" data-f="${id}" title="Volver a buscar ahora estos datos (tarda 1 o 2 minutos)">↻</button>`;
+// Pestañas de arriba: Apps (todo lo de siempre) y Proyectos (trabajos para clientes, con sus cobros).
+let PEST = LS.get('tablero-pestana') || 'apps';
+function marcarPest() { document.querySelectorAll('#pestanas button').forEach(b => b.classList.toggle('on', b.dataset.p === PEST)); $('vistaApps').classList.toggle('oculto', PEST !== 'apps'); $('rango').classList.toggle('oculto', PEST !== 'apps'); $('proyectos').classList.toggle('oculto', PEST !== 'proy'); }
+document.addEventListener('click', e => { const b = e.target.closest('#pestanas button'); if (!b) return; PEST = b.dataset.p; LS.set('tablero-pestana', PEST); marcarPest(); });
+const ars = n => '$ ' + Math.round(n).toLocaleString('es-AR');
+const ud = n => 'USD ' + Number(n).toLocaleString('es-AR');
+const fd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '';
+function pintarProyectos(L) {
+  marcarPest();
+  if (!L || !L.length) { $('proyectos').innerHTML = '<section class="card"><p class="vacio">Sin proyectos cargados.</p></section>'; return; }
+  $('proyectos').innerHTML = L.map(p => {
+    const C = p.cuotas || [], cob = C.filter(c => c.cobrada).reduce((t, c) => t + c.usd, 0), tot = p.totalUSD || C.reduce((t, c) => t + c.usd, 0);
+    const ivaSep = C.filter(c => c.cobrada && c.ivaARS).reduce((t, c) => t + c.ivaARS, 0), sig = C.find(c => !c.cobrada);
+    const est = c => c.cobrada ? `<span class="chip bien">Cobrada ${fd(c.cobrada).slice(0, 5)}</span>` : c.facturada ? `<span class="chip espera">Facturada · esperando pago</span>` : '<span class="chip">Pendiente</span>';
+    const fila = c => `<div class="fila ${c.cobrada ? 'bien' : ''}"><span class="n">${esc(c.n)} ${est(c)}</span><span class="v">${ud(c.usd)}<small>+ IVA</small></span>${c.factura || c.totalARS ? `<span class="x"><span>${esc(c.factura || '')}${c.facturada ? ' del ' + fd(c.facturada) : ''}</span>${c.totalARS ? `<span>${ars(c.totalARS)} (IVA ${ars(c.ivaARS)})</span>` : ''}</span>` : ''}</div>`;
+    return `<section class="card proy"><h2>💼 ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.nombre)} ↗</a>` : esc(p.nombre)}<small>${esc(p.estado || '')}</small></h2>
+      <div class="cli">${esc(p.cliente || '')}</div>
+      <div class="cob"><span class="v">${ud(cob)}</span><span class="s">cobrado de ${ud(tot)} · faltan ${ud(tot - cob)}</span></div>
+      <div class="barra"><i style="width:${Math.min(100, cob / tot * 100).toFixed(1)}%"></i></div>
+      <div class="cuando">${esc(p.plan || '')}</div>
+      ${p.ahora ? `<div class="ahora">👉 ${esc(p.ahora)}</div>` : ''}
+      ${ivaSep ? `<div class="fila sub"><span class="n">🧾 IVA a separar de lo cobrado</span><span class="v">${ars(ivaSep)}</span></div>` : ''}
+      <h3>Cobros</h3>${C.map(fila).join('')}
+      ${(p.modulos || []).length ? `<h3>Módulos</h3>${p.modulos.map(m => `<div class="fila ${/listo|entregad/i.test(m.estado) ? 'bien' : ''}"><span class="n">${esc(m.n)}</span><span class="v"><span class="chip ${/listo|entregad/i.test(m.estado) ? 'bien' : /curso|desarroll/i.test(m.estado) ? 'espera' : ''}">${esc(m.estado || 'Pendiente')}</span></span></div>`).join('')}` : ''}
+      ${p.visto ? `<div class="cuando">Actualizado el ${fd(p.visto)}${sig ? ' · próximo cobro: ' + esc(sig.n) : ''}</div>` : ''}</section>`;
+  }).join('');
+}
 function pintar(D) {
+  pintarProyectos(D.proyectos);
   ULT = D;
   const H = D.historial || {}, P = D.plata;
   if (!BUSCANDO) $('estado').textContent = 'Actualizado ' + fh(D.actualizado) + ' (' + hace(D.actualizado) + ')' + (D.disparar ? ' · al abrir el tablero se busca solo si tiene más de 20 min' : ' · se renueva solo cada tanto');
