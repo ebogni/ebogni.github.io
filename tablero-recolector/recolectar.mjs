@@ -97,8 +97,10 @@ async function play() {
       if (ins) items.push({ nombre: a.nombre, valor: fmt(ins.total), unidad: 'instalaciones', detalle: `${fmt(ins.activos)} la tienen instalada hoy · +${fmt(ins.semana)} nuevas y −${fmt(ins.bajasSemana)} bajas en 7 días · ★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · dato del ${ins.fecha}`, link: d.url, num: ins.total });
       else items.push({ nombre: a.nombre, valor: d.installs || fmt(d.minInstalls), unidad: 'descargas', detalle: `★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · versión ${d.version || '—'} · actualizada ${d.updated ? new Date(d.updated).toLocaleDateString('es-AR') : '—'}`, link: d.url, num: d.minInstalls });
     } catch (e) { app(a.nombre).noFigura = true; items.push({ nombre: a.nombre, valor: 'No figura', detalle: 'Google Play no la muestra (en revisión o sin publicar)', estado: 'alerta' }); }
+    if (a.web || F.web?.[a.nombre]) { a.web = a.web || F.web[a.nombre]; app(a.nombre).web = a.web; const ult = items[items.length - 1]; if (ult && ult.nombre === a.nombre) ult.web = a.web; } // 🌐 versión web, si tiene
   }
   TOKG = tok;
+for (const [n, u] of Object.entries(F.web || {})) app(n).web = u; // 🌐 versiones web (fuentes.json > web)
   const fechas = Object.values(APPS).map(a => a.datoDel).filter(Boolean).sort();
   if (errIns) items.push({ nombre: 'Instalaciones exactas', valor: 'Sin permiso', detalle: errIns, estado: 'espera' });
   return { id: 'play', titulo: 'Google Play', icono: '📱', items, cuando: fechas.length ? { hasta: fechas[fechas.length - 1], nota: 'Play informa las instalaciones con 1 o 2 días de atraso' } : { hasta: 'instante' } };
@@ -429,7 +431,7 @@ async function enCamino() {
   const items = [];
   for (const a of F.enCamino || []) {
     if (/producci|publicad/i.test(a.etapa)) continue; // ya salió a producción: tiene su propia tarjeta en "Tus apps"
-    items.push({ nombre: a.nombre, valor: a.etapa, estado: /publicad/i.test(a.etapa) ? 'bien' : 'espera', detalle: a.que, link: a.link });
+    items.push({ nombre: a.nombre, valor: a.etapa, estado: /publicad/i.test(a.etapa) ? 'bien' : 'espera', detalle: a.que, link: a.link, web: a.web || F.web?.[a.nombre] });
     items.push({ nombre: 'Ahora', valor: a.paso, sub: true, detalle: (a.hecho ? 'Hecho: ' + a.hecho : '') + dd(a.visto) });
     try { items.push(...await encuesta(a)); } catch (e) { items.push({ nombre: 'Encuesta', valor: 'Error', sub: true, estado: 'espera', detalle: e.message }); }
   }

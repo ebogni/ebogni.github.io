@@ -127,6 +127,7 @@ header h1{flex:0 0 auto}header .rango{margin-left:auto}
 details summary{cursor:pointer;color:var(--azul);font-size:.88em;margin:10px 0 4px}
 .card.ancha{column-span:all}.grilla>.card h2{padding-right:24px}.card h2 a{color:inherit;text-decoration:none}
 @media (max-width:560px){.selvista{order:2;flex:1 1 100%}header h1{flex:1}.mosaicos{grid-template-columns:1fr 1fr}.mosaico .mv{font-size:1.5em}}
+  a.web { font-size: .85em; font-weight: 600; margin-left: 6px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -353,7 +354,7 @@ function tarjeta(s, H, filtro) {
   const puedeG = nums.length >= 2 && !['camino', 'sugerencias'].includes(s.id), vS = puedeG ? vistaDe(s.id, 'graf') : 'lista';
   if (vS === 'graf') return `<section class="card" data-k="${s.id}"><h2>${s.icono} ${esc(s.titulo)}${btnVista(s.id, vS)}${rf(s.id)}</h2>${lineaCuando(s)}${hbarras(nums)}</section>`;
   return `<section class="card" data-k="${s.id}"><h2>${s.icono} ${esc(s.titulo)}${s.viejo ? '<small>dato anterior</small>' : ''}${puedeG ? btnVista(s.id, vS) : ''}${rf(s.id)}</h2>${lineaCuando(s)}${items.map(it => {
-    const nom = it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.nombre)} ↗</a>` : esc(it.nombre);
+    const nom = it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.nombre)} ↗</a>` : esc(it.nombre) + (it.web && it.web !== it.link ? ` <a class="web" href="${esc(it.web)}" target="_blank" rel="noopener">🌐 Web ↗</a>` : '');
     const c = cambio(H[s.id + '|' + it.nombre]);
     const extra = [it.detalle ? `<span>${esc(it.detalle)}</span>` : '', c].filter(Boolean).join('');
     const ag = it.agradecer ? `<button class="agr" data-n="${esc(it.agradecer.nick)}" data-p="${esc(it.agradecer.perfil)}" data-i="${esc(it.agradecer.idioma)}">💌 Agradecer</button>` : '';
@@ -371,7 +372,7 @@ function fichaApp(a, H) {
   const vino = (a.canales || []).slice(0, 3).map(c => `${esc(c.nombre)} ${num(c.n)}`).join(' · ');
   const pie = [cambio(H['app|' + a.nombre + '|ins']), vino ? 'Instalaron desde: ' + vino : '', a.noFigura ? 'No aparece en Play' : ''].filter(Boolean).join(' · ');
   const promo = a.promo ? `<button class="promo" data-app="${esc(a.promo)}" data-n="${esc(a.nombre)}">📣 Armar publicación</button>` : `<button disabled title="Falta sumarla a la herramienta de promoción">📣 Publicación: todavía no</button>`;
-  return `<section class="app"><div class="cab"><b>${icApp(a)} ${a.play ? `<a href="${esc(a.play)}" target="_blank" rel="noopener">${esc(a.nombre)} ↗</a>` : esc(a.nombre)}</b>${sal}${a.puntaje ? `<span>★ ${a.puntaje.toFixed(1)} <small>(${num(a.votos)})</small></span>` : ''}</div>
+  return `<section class="app"><div class="cab"><b>${icApp(a)} ${a.play ? `<a href="${esc(a.play)}" target="_blank" rel="noopener">${esc(a.nombre)} ↗</a>` : esc(a.nombre)}${a.web ? ` <a class="web" href="${esc(a.web)}" target="_blank" rel="noopener">🌐 Web ↗</a>` : ''}</b>${sal}${a.puntaje ? `<span>★ ${a.puntaje.toFixed(1)} <small>(${num(a.votos)})</small></span>` : ''}</div>
     <div class="plata"><span class="v">${usd({ hoy: a.ganHoy, sem: a.ganSem, mes: a.ganMes }[R] || 0)}</span><span class="s">ganado ${NOM_R[R]}${a.ecpm ? ` · US$ ${a.ecpm.toFixed(2)} cada 1.000 anuncios` : ''}</span></div>
     <div class="datos">${dato(a.abrieronHoy != null ? num(a.abrieronHoy) : '—', 'Celus que la abrieron hoy', a.abrieronAyer != null ? 'ayer ' + num(a.abrieronAyer) : '')}${dato(ins, 'Descargas', a.version ? 'versión ' + esc(a.version) : '')}${dato(a.activas != null ? num(a.activas) : '—', 'La tienen instalada', a.nuevas7 != null ? `+${num(a.nuevas7)} −${num(a.bajas7 || 0)} en 7 días` : '')}${dato(num({ hoy: a.impHoy, sem: a.impSem, mes: a.impMes }[R] ?? null), 'Anuncios vistos', NOM_R[R])}</div>
     ${pie ? `<div class="pie">${pie}</div>` : ''}<div class="acc">${promo}</div></section>`;
