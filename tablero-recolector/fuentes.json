@@ -237,49 +237,62 @@
       ],
       "visto": "2026-12-01",
       "avance": {
-        "pct": 19,
-        "hechas": 6,
-        "total": 31,
+        "pct": 29,
+        "hechas": 10,
+        "total": 34,
+        "siguiente": "1.5 Prueba con la PC del centro y copia de seguridad completa de su disco",
         "modulos": [
           {
-            "n": "Etapa 0 · Preparación y propuesta",
+            "n": "Etapa 0 · Preparación y diseño",
             "hechas": 6,
             "total": 6,
             "pct": 100
           },
           {
-            "n": "Módulo 1 · ES Teck: lector, consola 3D e informes PDF",
-            "hechas": 0,
-            "total": 10,
-            "pct": 0
+            "n": "Módulo 1 · Datos del ES Teck",
+            "hechas": 4,
+            "total": 5,
+            "pct": 80
           },
           {
-            "n": "Módulo 2 · Turnos",
+            "n": "Módulo 2 · Informe PDF para pacientes (prioridad 1)",
             "hechas": 0,
             "total": 4,
             "pct": 0
           },
           {
-            "n": "Módulo 3 · Portal de pacientes, membresías y pagos",
+            "n": "Módulo 3 · Turnos (prioridad 2)",
+            "hechas": 0,
+            "total": 4,
+            "pct": 0
+          },
+          {
+            "n": "Módulo 4 · Consola 3D en la consulta",
+            "hechas": 0,
+            "total": 4,
+            "pct": 0
+          },
+          {
+            "n": "Módulo 5 · Portal de pacientes, membresías y pagos",
             "hechas": 0,
             "total": 5,
             "pct": 0
           },
           {
-            "n": "Módulo 4 · Integración VALD",
+            "n": "Módulo 6 · Integración VALD",
             "hechas": 0,
             "total": 3,
             "pct": 0
           },
           {
-            "n": "Módulo 5 · Página web",
+            "n": "Módulo 7 · Página web",
             "hechas": 0,
             "total": 3,
             "pct": 0
           }
-        ],
-        "siguiente": "1.1 Copia completa (imagen) del disco de la PC del ES Teck"
-      }
+        ]
+      },
+      "linkCliente": "https://vikingzone.app/exhale/avance/bmi7bdqqowkk/"
     }
   ]
 }
