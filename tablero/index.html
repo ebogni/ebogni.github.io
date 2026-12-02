@@ -387,7 +387,7 @@ function fichaProyecto(p) {
   const desarrollo = AV ? `<h3>Desarrollo · ${AV.pct}%</h3>${progreso(AV.hechas, AV.total, AV.hechas + ' de ' + AV.total + ' tareas hechas', 'var(--azul)')}${AV.siguiente ? `<div class="cuando">Siguiente: ${esc(AV.siguiente)}</div>` : ''}${AV.modulos.map(m => `<div class="fila ${m.pct === 100 ? 'bien' : ''}"><span class="n">${esc(m.n)}</span><span class="v">${m.pct}%<small>${m.hechas}/${m.total}</small></span><span class="x" style="display:block">${progreso(m.hechas, m.total, '', m.pct === 100 ? 'var(--sube)' : 'var(--azul)')}</span></div>`).join('')}` : '';
   return `<section class="card proy"><h2>💼 ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.nombre)} ↗</a>` : esc(p.nombre)}<small>${esc(p.estado || '')}</small></h2>
     <div class="cli">${esc(p.cliente || '')}</div>
-    ${p.linkCliente ? `<div class="fila sub" data-visitas="${esc(p.linkCliente.split('/').filter(Boolean).pop())}"><span class="n">👀 Visitas del cliente a su tablero: <b class="vis">…</b></span><span class="x"><span class="visx"></span></span></div>` : ''}
+    ${p.linkCliente ? `<div class="fila" data-visitas="${esc(p.linkCliente.split('/').filter(Boolean).pop())}" style="align-items:center"><span class="n">👀 Veces que el cliente abrió su tablero<br><small class="visx" style="color:var(--mu)">Consultando…</small></span><span class="v"><b class="vis" style="font-size:1.6em;line-height:1">…</b></span><span class="x" style="display:block"><span class="visl" style="display:block;color:var(--mu);font-size:.85em"></span></span></div>` : ''}
     ${p.linkCliente ? `<div class="fila sub"><span class="n">🔗 Tablero de avance para el cliente · <a href="${esc(p.linkCliente)}" target="_blank" rel="noopener">abrir ↗</a></span><span class="v"><button class="agr copiar" data-txt="${esc(p.linkCliente)}">📋 Copiar</button></span><span class="x"><span>${esc(p.linkCliente)}</span></span></div>` : ''}
     ${(p.entregas || []).length ? (() => { const hoy = new Date(new Date().toDateString()), dd = f => Math.round((new Date(f + 'T00:00') - hoy) / 864e5);
       const prox = p.entregas.find(e => !e.hecha);
@@ -732,9 +732,10 @@ function cargarVisitas() {
     if (el.dataset.ok) return; el.dataset.ok = 1;
     try {
       const v = await (await fetch('https://vikingzone.app/exhale/avance/visita.php?ver=' + encodeURIComponent(el.dataset.visitas), {cache: 'no-store'})).json();
-      el.querySelector('.vis').textContent = v.total ? `${v.total} ${v.total == 1 ? 'vez' : 'veces'} (${v.dias} ${v.dias == 1 ? 'día' : 'días'})` : 'todavía no lo abrió';
-      if (v.ultima) el.querySelector('.visx').textContent = `Última: ${fd(v.ultima.t.slice(0, 10))} a las ${v.ultima.t.slice(11)} desde ${v.ultima.disp}`;
-    } catch (e) { el.querySelector('.vis').textContent = 'no se pudo consultar'; }
+      el.querySelector('.vis').textContent = v.total || 0;
+      el.querySelector('.visx').textContent = v.total ? `En ${v.dias} ${v.dias == 1 ? 'día' : 'días'} · última: ${fd(v.ultima.t.slice(0, 10))} a las ${v.ultima.t.slice(11)} desde ${v.ultima.disp}` : 'Todavía no lo abrió';
+      el.querySelector('.visl').innerHTML = (v.ultimas || []).slice(0, 5).map(x => `${fd(x.t.slice(0, 10))} ${x.t.slice(11)} · ${x.disp}`).join('<br>');
+    } catch (e) { el.querySelector('.vis').textContent = '?'; el.querySelector('.visx').textContent = 'No se pudo consultar'; }
   });
 }
 new MutationObserver(cargarVisitas).observe(document.body, {childList: true, subtree: true}); cargarVisitas();
