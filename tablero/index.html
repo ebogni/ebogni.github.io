@@ -387,6 +387,7 @@ function fichaProyecto(p) {
   const desarrollo = AV ? `<h3>Desarrollo · ${AV.pct}%</h3>${progreso(AV.hechas, AV.total, AV.hechas + ' de ' + AV.total + ' tareas hechas', 'var(--azul)')}${AV.siguiente ? `<div class="cuando">Siguiente: ${esc(AV.siguiente)}</div>` : ''}${AV.modulos.map(m => `<div class="fila ${m.pct === 100 ? 'bien' : ''}"><span class="n">${esc(m.n)}</span><span class="v">${m.pct}%<small>${m.hechas}/${m.total}</small></span><span class="x" style="display:block">${progreso(m.hechas, m.total, '', m.pct === 100 ? 'var(--sube)' : 'var(--azul)')}</span></div>`).join('')}` : '';
   return `<section class="card proy"><h2>💼 ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.nombre)} ↗</a>` : esc(p.nombre)}<small>${esc(p.estado || '')}</small></h2>
     <div class="cli">${esc(p.cliente || '')}</div>
+    ${p.linkCliente ? `<div class="fila sub" data-visitas="${esc(p.linkCliente.split('/').filter(Boolean).pop())}"><span class="n">👀 Visitas del cliente a su tablero: <b class="vis">…</b></span><span class="x"><span class="visx"></span></span></div>` : ''}
     ${p.linkCliente ? `<div class="fila sub"><span class="n">🔗 Tablero de avance para el cliente · <a href="${esc(p.linkCliente)}" target="_blank" rel="noopener">abrir ↗</a></span><span class="v"><button class="agr copiar" data-txt="${esc(p.linkCliente)}">📋 Copiar</button></span><span class="x"><span>${esc(p.linkCliente)}</span></span></div>` : ''}
     ${(p.entregas || []).length ? (() => { const hoy = new Date(new Date().toDateString()), dd = f => Math.round((new Date(f + 'T00:00') - hoy) / 864e5);
       const prox = p.entregas.find(e => !e.hecha);
@@ -723,6 +724,20 @@ setInterval(() => { if (K && !document.hidden) cargar(); }, (EN_SERVIDOR ? 1 : 5
   if (g) { const k = await crypto.subtle.importKey('raw', deb64(g), 'AES-GCM', true, ['decrypt']); if (!(await entrar(k))) LS.del('tablero-k'); }
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Marca este navegador como de Emanuel (así sus visitas al tablero del cliente no se cuentan) y trae las visitas del cliente
+try { localStorage.setItem('vz_yo', '1'); } catch (e) {}
+function cargarVisitas() {
+  document.querySelectorAll('[data-visitas]').forEach(async el => {
+    if (el.dataset.ok) return; el.dataset.ok = 1;
+    try {
+      const v = await (await fetch('https://vikingzone.app/exhale/avance/visita.php?ver=' + encodeURIComponent(el.dataset.visitas), {cache: 'no-store'})).json();
+      el.querySelector('.vis').textContent = v.total ? `${v.total} ${v.total == 1 ? 'vez' : 'veces'} (${v.dias} ${v.dias == 1 ? 'día' : 'días'})` : 'todavía no lo abrió';
+      if (v.ultima) el.querySelector('.visx').textContent = `Última: ${fd(v.ultima.t.slice(0, 10))} a las ${v.ultima.t.slice(11)} desde ${v.ultima.disp}`;
+    } catch (e) { el.querySelector('.vis').textContent = 'no se pudo consultar'; }
+  });
+}
+new MutationObserver(cargarVisitas).observe(document.body, {childList: true, subtree: true}); cargarVisitas();
 </script>
 </body>
 </html>
