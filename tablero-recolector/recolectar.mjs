@@ -425,6 +425,17 @@ async function encuesta(a) {
   return out;
 }
 
+// Modelos de auto que pidieron los usuarios de AutoMatch y todavía no tienen foto en el catálogo (lista pública, sin datos de nadie)
+async function autosPedidos(a) {
+  if (!a.pedidosAutos) return [];
+  const j = await (await fetch(a.pedidosAutos, { headers: { 'Cache-Control': 'no-cache' } })).json();
+  const pend = (j.modelos || []).filter(m => !m.hecho);
+  const out = [{ nombre: 'Autos a generar', valor: pend.length ? pend.length + (pend.length === 1 ? ' modelo' : ' modelos') : 'Ninguno', sub: true, estado: pend.length ? 'espera' : 'bien',
+    detalle: pend.length ? 'Los pidieron usuarios y todavía no tienen foto. Se generan con el trabajo "autos-pedidos" en la PC.' : 'Todos los modelos que eligieron los usuarios ya tienen foto.' }];
+  for (const m of pend.slice(0, 8)) out.push({ nombre: m.marca + ' ' + m.modelo, valor: m.personas + (m.personas === 1 ? ' persona' : ' personas'), sub: true, detalle: [m.tipo, m.anios.join(', '), m.colores.join(', ')].filter(Boolean).join(' · ') });
+  return out;
+}
+
 async function enCamino() {
   // Apps nuevas que van por el protocolo (01 - Apps). No hay API: Claude actualiza fuentes.json > enCamino al cerrar cada paso.
   const dd = f => f ? ' · actualizado el ' + f.slice(8, 10) + '/' + f.slice(5, 7) : '';
@@ -434,6 +445,7 @@ async function enCamino() {
     items.push({ nombre: a.nombre, valor: a.etapa, estado: /publicad/i.test(a.etapa) ? 'bien' : 'espera', detalle: a.que, link: a.link, web: a.web || F.web?.[a.nombre] });
     items.push({ nombre: 'Ahora', valor: a.paso, sub: true, detalle: (a.hecho ? 'Hecho: ' + a.hecho : '') + dd(a.visto) });
     try { items.push(...await encuesta(a)); } catch (e) { items.push({ nombre: 'Encuesta', valor: 'Error', sub: true, estado: 'espera', detalle: e.message }); }
+    try { items.push(...await autosPedidos(a)); } catch (e) { items.push({ nombre: 'Autos a generar', valor: 'Error', sub: true, estado: 'espera', detalle: e.message }); }
   }
   if (!items.length) items.push({ nombre: 'Ninguna por ahora', valor: '—', estado: 'espera' });
   return { id: 'camino', titulo: 'Apps en camino', icono: '🛠️', items };
