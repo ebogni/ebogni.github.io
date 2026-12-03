@@ -171,10 +171,10 @@
     {
       "nombre": "Maestro Particular",
       "que": "Maestro particular gamificado de 5 a 13 años: ingreso UNSJ, tablas, finanzas, juegos para peques, con voz y explicaciones con IA",
-      "etapa": "Etapa 1 · Elegir qué hacer",
-      "paso": "1.1 Idea en una frase (falta OK de Emanuel)",
-      "hecho": "Funcionando en vikingzone.app/maestro con la hija de Emanuel (maqueta avanzada). Plan de monetización en borrador: freemium familiar + plan escuelas, sin publicidad (29/11)",
-      "visto": "2026-11-29",
+      "etapa": "Etapa 2 · Prototipo y filtro",
+      "paso": "2.8 Prueba con 3 a 5 familias (links ?de=familia1…5)",
+      "hecho": "Etapa 1 cerrada y aprobada (01/12). Nombre Profe Vik, maqueta funcionando, puerta para papás, 3 idiomas",
+      "visto": "2026-12-01",
       "link": "https://vikingzone.app/maestro/"
     }
   ],
@@ -185,7 +185,7 @@
       "estado": "En desarrollo",
       "totalUSD": 4500,
       "plan": "Anticipo USD 900 + 9 cuotas mensuales de USD 400, todo + IVA al dólar BNA del día de la factura",
-      "ahora": "Anticipo cobrado el 01/12: $1.769.925 ($300 más que la factura). Separar: IVA $307.125 + IIBB ~$43.900 + Ganancias ~$365.600 a $511.900. Próximo: copia completa de la PC del ES Teck y arranque del módulo 1. Cuota 1 a facturar en ~30 días",
+      "ahora": "Anticipo cobrado el 01/12 ($1.769.925). Próximo: revisión del informe con Seba e instalación en el centro (antes del 11/12) · Módulo 1 completo antes del 29/12 · Turnos (módulo 2) a mediados de enero · Cuota 1 a facturar a principios de enero",
       "link": "https://vikingzone.app/exhale/consola/",
       "cuotas": [
         {
@@ -235,12 +235,12 @@
           "usd": 400
         }
       ],
-      "visto": "2026-12-01",
+      "visto": "2026-12-02",
       "avance": {
-        "pct": 29,
-        "hechas": 10,
-        "total": 34,
-        "siguiente": "1.5 Prueba con la PC del centro y copia de seguridad completa de su disco",
+        "pct": 42,
+        "hechas": 15,
+        "total": 36,
+        "siguiente": "2.3 Revisión con Seba: qué ve el paciente y qué solo el profesional",
         "modulos": [
           {
             "n": "Etapa 0 · Preparación y diseño",
@@ -250,15 +250,15 @@
           },
           {
             "n": "Módulo 1 · Datos del ES Teck",
-            "hechas": 4,
-            "total": 5,
-            "pct": 80
+            "hechas": 6,
+            "total": 6,
+            "pct": 100
           },
           {
             "n": "Módulo 2 · Informe PDF para pacientes (prioridad 1)",
-            "hechas": 0,
-            "total": 4,
-            "pct": 0
+            "hechas": 3,
+            "total": 5,
+            "pct": 60
           },
           {
             "n": "Módulo 3 · Turnos (prioridad 2)",
@@ -292,7 +292,76 @@
           }
         ]
       },
-      "linkCliente": "https://vikingzone.app/exhale/avance/bmi7bdqqowkk/"
+      "linkCliente": "https://vikingzone.app/exhale/avance/bmi7bdqqowkk/",
+      "probar": [
+        {
+          "n": "App Exhale (demo con pacientes inventados)",
+          "url": "https://vikingzone.app/exhale/avance/bmi7bdqqowkk/demo/",
+          "nota": "Vista paciente y profesional, presión, informe"
+        },
+        {
+          "n": "App Exhale real (en tu PC)",
+          "url": "F:\\Progamacion\\Seba Castillo\\04 Software\\App Exhale (para el centro)\\Exhale.exe",
+          "nota": "Doble clic; usa la última extracción del centro"
+        },
+        {
+          "n": "Agenda de turnos (centro)",
+          "url": "https://vikingzone.app/exhale/turnos/",
+          "nota": "Entrás con tu usuario; Ajustes: servicios, fotos, precios, horarios, usuarios"
+        },
+        {
+          "n": "Reserva online (pacientes)",
+          "url": "https://vikingzone.app/exhale/turnos/reservar.html",
+          "nota": "Entrás con un celular inventado; el código sale en pantalla"
+        },
+        {
+          "n": "Consola 3D (prototipo)",
+          "url": "https://vikingzone.app/exhale/consola/",
+          "nota": "Todavía sin datos reales"
+        },
+        {
+          "n": "Instalador para el centro",
+          "url": "F:\\Progamacion\\Seba Castillo\\04 Software\\Instalar en el centro (pendrive)",
+          "nota": "Copiar al pendrive y doble clic en Instalar.bat"
+        }
+      ],
+      "entregas": [
+        {
+          "hecha": true,
+          "fecha": "2026-12-01",
+          "n": "Inicio del proyecto y anticipo cobrado"
+        },
+        {
+          "hecha": false,
+          "fecha": "2026-12-11",
+          "n": "Primera versión en el centro: revisión del informe con Seba e instalación de la app"
+        },
+        {
+          "hecha": false,
+          "fecha": "2026-12-29",
+          "n": "Entrega del módulo 1 (equipos ES Teck): catálogo editable, evolución, consola 3D con datos reales y conexión por cable"
+        },
+        {
+          "hecha": false,
+          "fecha": "2027-01-05",
+          "n": "Cuota 1 de USD 400 + IVA (fecha estimada)"
+        },
+        {
+          "hecha": false,
+          "fecha": "2027-01-15",
+          "n": "Entrega del módulo 2 (turnos) en el servidor de Exhale"
+        }
+      ]
     }
-  ]
+  ],
+  "web": {
+    "Carrera en Miniatura": "https://vikingzone.app/carrera/",
+    "Anotador de Truco": "https://vikingzone.app/truco/",
+    "FilaKot 3D": "https://vikingzone.app/filakot/",
+    "TatamiGo": "https://tatamigo.vikingzone.app/app/",
+    "PasaLED": "https://vikingzone.app/pasaled/",
+    "Maestro Particular": "https://vikingzone.app/maestro/",
+    "AUTOMATCH": "https://vikingzone.app/automatch/",
+    "Qprint (Impresión por QR)": "https://vikingzone.app/qprint/prueba/"
+  }
 }
