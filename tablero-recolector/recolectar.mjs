@@ -425,6 +425,25 @@ async function encuesta(a) {
   return out;
 }
 
+// 📊 Apps web con estadísticas propias (fuentes.json > estadisticas: [{nombre, api}]): personas, entradas y lo más usado.
+async function estadisticas() {
+  const items = [];
+  for (const a of F.estadisticas || []) {
+    try {
+      const [v, u] = await Promise.all([fetch(a.api + '?accion=visitas').then(r => r.json()), fetch(a.api + '?accion=usos').then(r => r.json())]);
+      const dias = Object.entries(v.dias || {}), hoy = dias.length ? dias[dias.length - 1][1] : null;
+      const sem = dias.slice(-7).reduce((t, [, x]) => t + (x.entradas || 0), 0);
+      const top = (u.semana && u.semana.length ? u.semana : u.total || []).slice(0, 5).map(([n, c]) => ({ nombre: String(n).replace(/^[^·]*·\s*/, ''), n: c }));
+      Object.assign(app(a.nombre), { personasWeb: v.dispositivos || 0, entradasWeb: v.entradas || 0, entradasHoyWeb: hoy ? hoy.entradas : 0, personasHoyWeb: hoy ? hoy.dispositivos : 0, entradasSemWeb: sem, masUsado: top,
+        serieWeb: dias.map(([f, x]) => ({ fecha: f, n: x.dispositivos || 0 })) });
+      items.push({ nombre: a.nombre, valor: fmt(v.dispositivos || 0), num: v.dispositivos || 0, unidad: 'personas (equipos)', detalle: `${fmt(v.entradas || 0)} entradas en total · hoy ${fmt(hoy ? hoy.dispositivos : 0)} personas · ${fmt(sem)} entradas en 7 días` });
+      for (const t of top) items.push({ nombre: '· ' + t.nombre, valor: fmt(t.n), unidad: 'usos', sub: true });
+    } catch (e) { items.push({ nombre: a.nombre, valor: 'Error', estado: 'espera', detalle: e.message }); }
+  }
+  if (!items.length) items.push({ nombre: 'Ninguna por ahora', valor: '—', estado: 'espera' });
+  return { id: 'estadisticas', titulo: 'Apps web: personas y lo más usado', icono: '📊', items };
+}
+
 // Modelos de auto que pidieron los usuarios de AutoMatch y todavía no tienen foto en el catálogo (lista pública, sin datos de nadie)
 async function autosPedidos(a) {
   if (!a.pedidosAutos) return [];
@@ -464,7 +483,7 @@ const HIST = (previo && previo.historial) || {};
 const CRUDOS = { ...((previo && previo.clicsCrudos) || {}) };
 // Refrescar UNA tarjeta (botón ↻ del tablero): FUENTE=<id>. Las demás quedan con su dato anterior tal cual.
 const FUENTE = (E.FUENTE || '').trim();
-const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias' };
+const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas' };
 const corre = id => !FUENTE || FUENTE === id || (FUENTE === 'conversion' && (id === 'play' || id === 'clics')) || (FUENTE === 'rentabilidad' && (id === 'play' || id === 'admob'));
 if (FUENTE && previo) { // arranco desde lo anterior para no perder la plata ni las apps
   for (const a of previo.apps || []) Object.assign(app(a.nombre), a, { nombre: canon(a.nombre) });
@@ -476,7 +495,7 @@ const CULTS_CADA = 2 * 3600e3, CULTS_ESPERA_ERROR = 3 * 3600e3;
 let cultsProximo = (previo && previo.cultsProximo) || 0;
 const cultsPCnuevo = () => { try { return fs.statSync(DIR + 'cults-pc.json').mtimeMs > ((previo && previo.cultsPCvisto) || 0); } catch (e) { return false; } };
 let cultsPCvisto = (previo && previo.cultsPCvisto) || 0; try { cultsPCvisto = Math.max(cultsPCvisto, fs.statSync(DIR + 'cults-pc.json').mtimeMs); } catch (e) { }
-for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Sugerencias', sugerencias]]) {
+for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias]]) {
   if (!corre(IDS[n])) { const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) { secciones.push(p); continue; } }
   if (n === 'Cults3D' && FUENTE !== 'cults' && Date.now() < cultsProximo && !cultsPCnuevo()) { const p = previo && previo.secciones.find(s => s.id === 'cults'); if (p) { secciones.push(p); continue; } }
   const t0 = Date.now();
