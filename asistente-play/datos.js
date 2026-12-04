@@ -1062,12 +1062,12 @@ window.APPS = {
      ],
      [
       "Nombre de la versión",
-      "1 (0.6.0) — se completa solo",
+      "1 (0.7.0) — se completa solo",
       false
      ],
      [
       "Notas de la versión",
-      "<es-419>\nPrimera versión beta: avisos de aceite, seguro, patente y VTV; gastos, nafta y consumo; tu auto con su foto real y su color; y un gestor que te guía paso a paso para vender o comprar un usado.\n</es-419>"
+      "<es-419>\nPrimera versión beta: avisos de aceite, seguro, patente, VTV y matafuego; gastos y consumo; tu auto con su foto real; alertas de granizo y viento; lista de arreglos; y un gestor que te guía paso a paso para vender o comprar un usado.\n</es-419>"
      ]
     ],
     "nota": "Siguiente → revisar que no haya errores → Guardar → «Enviar cambios a revisión». Tu cuenta es anterior a noviembre de 2023: no hace falta prueba cerrada. Las versiones siguientes las sube Claude solo."
