@@ -9,7 +9,7 @@ const DIR = new URL('.', import.meta.url).pathname;
 // En el servidor (vikingzone.app) la página del tablero está en otra carpeta: TABLERO_DIR la indica.
 const TDIR = (process.env.TABLERO_DIR || DIR + '../tablero').replace(/\/$/, '') + '/';
 const SALIDA = TDIR + 'datos.json';
-const F = JSON.parse(fs.readFileSync(DIR + 'fuentes.json', 'utf8'));
+const F = JSON.parse(fs.readFileSync(DIR + 'fuentes.json', 'utf8').replace(/^\uFEFF/, '')); // sin la marca BOM: la copia de la PC la lleva para PowerShell
 const E = process.env;
 const fmt = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('es-AR');
 const usd = n => n == null ? '—' : 'US$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
