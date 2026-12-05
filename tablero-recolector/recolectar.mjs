@@ -426,6 +426,8 @@ async function encuesta(a) {
 }
 
 // 📊 Apps web con estadísticas propias (fuentes.json > estadisticas: [{nombre, api}]): personas, entradas y lo más usado.
+const VIAS = { instagram: '📸 Instagram', tiktok: '🎵 TikTok', facebook: '📘 Facebook', threads: '🧵 Threads', google: '🔎 Google', youtube: '▶️ YouTube', whatsapp: '💬 WhatsApp', twitter: '🐦 X (Twitter)', telegram: '✈️ Telegram', buscador: '🔎 Otro buscador', 'otra web': '🌐 Otra web', portal: '🏠 Página principal', vik: '🔗 Link corto /vik', play: '▶️ App de Play', instalada: '📲 Instalada en el celu', directo: '⌨️ Directo (escrito o guardado)' };
+const NOMBRE_VIA = n => VIAS[n] || (/-vik$/.test(n) ? (VIAS[n.slice(0, -4)] || n.slice(0, -4)) + ' (link /vik)' : /^familia/.test(n) ? '🧪 ' + n : n);
 async function estadisticas() {
   const items = [];
   for (const a of F.estadisticas || []) {
@@ -438,18 +440,30 @@ async function estadisticas() {
         serieWeb: dias.map(([f, x]) => ({ fecha: f, n: x.dispositivos || 0 })) });
       // 🧪 Probadores (fuentes.json > probadores[nombre de la app]): a quién se le mandó el link con ?de=<clave> y si entró.
       const lista = F.probadores?.[a.nombre];
-      if (Array.isArray(lista) || (v.lista || []).some(d => d.origen)) {
+      if (Array.isArray(lista) || (v.lista || []).some(d => /^familia/i.test(d.origen || ''))) {
         const por = {};
-        for (const d of v.lista || []) { if (!d.origen) continue; const o = (por[d.origen.toLowerCase()] ||= { equipos: 0, entradas: 0, ultima: '', primera: '', equipo: '' });
+        const esProb = o => (lista || []).some(p => String(p.de || '').toLowerCase() === o) || /^familia/.test(o);
+        for (const d of v.lista || []) { if (!d.origen || !esProb(d.origen.toLowerCase())) continue; const o = (por[d.origen.toLowerCase()] ||= { equipos: 0, entradas: 0, ultima: '', primera: '', equipo: '' });
           o.equipos++; o.entradas += d.entradas || 0; if ((d.ultima || '') > o.ultima) { o.ultima = d.ultima || ''; o.equipo = d.equipo || ''; } if (!o.primera || (d.primera && d.primera < o.primera)) o.primera = d.primera || ''; }
         const prob = (lista || []).map(p => ({ ...p, uso: por[String(p.de || '').toLowerCase()] || null }));
         for (const [de, uso] of Object.entries(por)) if (!prob.some(p => String(p.de || '').toLowerCase() === de)) prob.push({ de, nombre: de, detalle: 'Entró con un link que no está en la lista', uso });
         app(a.nombre).probadores = prob;
       }
+      // 📍 De dónde vienen (5/12/2026): entradas de los últimos 30 días por vía (Instagram, TikTok, link corto /vik…) y personas nuevas por su primer origen.
+      const vias = Object.entries(v.vias || {}).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([n, c]) => ({ nombre: NOMBRE_VIA(n), n: c }));
+      const nuevos = Object.entries(v.nuevos || {}).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([n, c]) => ({ nombre: NOMBRE_VIA(n), n: c }));
+      Object.assign(app(a.nombre), { deDonde: vias, nuevosPor: nuevos });
       items.push({ nombre: a.nombre, valor: fmt(v.dispositivos || 0), num: v.dispositivos || 0, unidad: 'personas (equipos)', detalle: `${fmt(v.entradas || 0)} entradas en total · hoy ${fmt(hoy ? hoy.dispositivos : 0)} personas · ${fmt(sem)} entradas en 7 días` });
       for (const t of top) items.push({ nombre: '· ' + t.nombre, valor: fmt(t.n), unidad: 'usos', sub: true });
+      for (const t of nuevos) items.push({ nombre: '📍 ' + t.nombre, valor: fmt(t.n), unidad: 'personas nuevas', sub: true });
     } catch (e) { items.push({ nombre: a.nombre, valor: 'Error', estado: 'espera', detalle: e.message }); }
   }
+  // Página principal (vikingzone.app): de dónde llega la gente.
+  try { const p = await fetch('https://vikingzone.app/visitas.php').then(r => r.json());
+    const vs = Object.entries(p.vias || {}).sort((x, y) => y[1] - x[1]);
+    if (vs.length) { items.push({ nombre: '🏠 Página principal', valor: fmt(p.portal || 0), unidad: 'visitas', detalle: 'De dónde llegan (desde el 5/12/2026)' });
+      for (const [n, c] of vs.slice(0, 8)) items.push({ nombre: '📍 ' + NOMBRE_VIA(n), valor: fmt(c), unidad: 'visitas', sub: true }); }
+  } catch (e) { }
   if (!items.length) items.push({ nombre: 'Ninguna por ahora', valor: '—', estado: 'espera' });
   return { id: 'estadisticas', titulo: 'Apps web: personas y lo más usado', icono: '📊', items };
 }

@@ -190,10 +190,10 @@
     {
       "nombre": "PlacaGo",
       "que": "Diseño de muebles de melamina en 3D, despiece y presupuesto por WhatsApp para carpinteros",
-      "etapa": "Etapa 2 — Prototipo",
-      "paso": "Paso 7/8: maqueta v3 (cocina completa, utilería, herrajes) en prueba con Andrés Doucloux",
+      "etapa": "Etapa 2 — Prototipo y filtro",
+      "paso": "Paso 8: prueba de la maqueta con 7 carpinteros (5 talleres de San Juan por Messenger + Andrés y Gonzalo). Después: paso 9 (filtro) y Etapa 2b (diseño)",
       "hecho": "Etapa 1 cerrada: idea, competencia, cobro (suscripción USD 4 con precio fundador 1,99, renders por unidad, afiliados ML, proveedores de San Juan), ASO, dónde sale (Play, Uptodown, web para iPhone). Suma renders fotorrealistas y recorrido virtual. Nombre elegido: PlacaGo (com.ebogni.placago). Maqueta con medidor de visitas y uso",
-      "visto": "2026-12-04",
+      "visto": "2026-12-05",
       "link": "https://vikingzone.app/placago/"
     }
   ],
@@ -254,7 +254,7 @@
           "usd": 400
         }
       ],
-      "visto": "2026-12-03",
+      "visto": "2026-12-05",
       "avance": {
         "pct": 47,
         "hechas": 17,
@@ -344,6 +344,11 @@
           "nota": "Elegir paciente → Mostrar en la pantalla; falta probarla con pacientes y pulir los detalles"
         },
         {
+          "n": "Consejos para aprobar (Seba)",
+          "url": "https://vikingzone.app/exhale/avance/bmi7bdqqowkk/consejos/",
+          "nota": "19 consejos + 9 derivaciones con fuentes; Aprobar / Cambiar / Sacar y médicos. Estado: https://vikingzone.app/exhale/avance/consejos.php?s=bmi7bdqqowkk"
+        },
+        {
           "n": "Instalador para el centro",
           "url": "F:\\Progamacion\\Seba Castillo\\04 Software\\Instalar en el centro (pendrive)",
           "nota": "Copiar al pendrive y doble clic en Instalar.bat"
@@ -399,5 +404,57 @@
       "api": "https://vikingzone.app/placago/api.php"
     }
   ],
-  "_estadisticas": "Apps web con estadísticas propias (api.php?accion=visitas y ?accion=usos): personas que entraron, entradas y lo más usado. Salen en la tarjeta de la app del tablero."
+  "_estadisticas": "Apps web con estadísticas propias (api.php?accion=visitas y ?accion=usos): personas que entraron, entradas y lo más usado. Salen en la tarjeta de la app del tablero.",
+  "probadores": {
+    "PlacaGo": [
+      {
+        "de": "sql",
+        "nombre": "SQL Amoblamientos San Juan",
+        "detalle": "Cocinas, baños y vestidores",
+        "medio": "Messenger",
+        "fecha": "2026-12-04"
+      },
+      {
+        "de": "estilohabitar",
+        "nombre": "Estilo Habitar - Amoblamientos",
+        "detalle": "Juan B. Justo 854 sur",
+        "medio": "Messenger",
+        "fecha": "2026-12-04"
+      },
+      {
+        "de": "ortiz",
+        "nombre": "Carpintería Ortiz",
+        "detalle": "Bº Frondizi, Rivadavia",
+        "medio": "Messenger",
+        "fecha": "2026-12-04"
+      },
+      {
+        "de": "parra",
+        "nombre": "Carpintería Parra",
+        "detalle": "Rawson · carpintería integral desde 1995",
+        "medio": "Messenger",
+        "fecha": "2026-12-04"
+      },
+      {
+        "de": "atumedida",
+        "nombre": "Carpintería a tu medida",
+        "detalle": "Yapeyú 969 oeste, Rivadavia",
+        "medio": "Messenger",
+        "fecha": "2026-12-04"
+      },
+      {
+        "de": "andres",
+        "nombre": "Andrés Doucloux",
+        "detalle": "El carpintero que pidió la app (iPhone)",
+        "medio": "WhatsApp"
+      },
+      {
+        "de": "gonzalo",
+        "nombre": "Gonzalo",
+        "detalle": "",
+        "medio": "WhatsApp"
+      }
+    ]
+  },
+  "_probadores": "Probadores por app: a quién se le mandó el link con ?de=<de>. El tablero cruza con el medidor (api.php de la app) para ver si entró. 'respuesta' se completa a mano con lo que contestó."
 }

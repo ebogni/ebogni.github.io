@@ -379,6 +379,7 @@ function fichaApp(a, H) {
     ${a.personasWeb != null ? `<div class="datos">${dato(num(a.personasWeb), 'Personas que entraron', 'hoy ' + num(a.personasHoyWeb || 0))}${dato(num(a.entradasWeb), 'Entradas en total', num(a.entradasSemWeb || 0) + ' en 7 días · hoy ' + num(a.entradasHoyWeb || 0))}${(a.serieWeb || []).length > 1 ? `<div class="dato"><div class="v">${chispa(a.serieWeb)}</div><div class="t">Personas por día</div></div>` : ''}</div>` : ''}
     ${(a.probadores || []).length ? `<div class="pie">🧪 Probadores: <b>${a.probadores.filter(p => p.uso).length}</b> de ${a.probadores.length} entraron · <b>${a.probadores.filter(p => p.respuesta).length}</b> respondieron</div>` : ''}
     ${(a.masUsado || []).length ? `<div class="pie">🏆 Lo más usado: ${a.masUsado.map(x => `${esc(x.nombre)} <b>${num(x.n)}</b>`).join(' · ')}</div>` : ''}
+    ${(a.deDonde || []).length ? `<div class="pie">📍 De dónde vienen (30 días): ${a.deDonde.map(x => `${esc(x.nombre)} <b>${num(x.n)}</b>`).join(' · ')}</div>` : ''}
     ${pie ? `<div class="pie">${pie}</div>` : ''}<div class="acc">${promo}</div></section>`;
 }
 function fichaProyecto(p) {
