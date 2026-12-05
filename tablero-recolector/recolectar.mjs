@@ -436,6 +436,16 @@ async function estadisticas() {
       const top = (u.semana && u.semana.length ? u.semana : u.total || []).slice(0, 5).map(([n, c]) => ({ nombre: String(n).replace(/^[^·]*·\s*/, ''), n: c }));
       Object.assign(app(a.nombre), { personasWeb: v.dispositivos || 0, entradasWeb: v.entradas || 0, entradasHoyWeb: hoy ? hoy.entradas : 0, personasHoyWeb: hoy ? hoy.dispositivos : 0, entradasSemWeb: sem, masUsado: top,
         serieWeb: dias.map(([f, x]) => ({ fecha: f, n: x.dispositivos || 0 })) });
+      // 🧪 Probadores (fuentes.json > probadores[nombre de la app]): a quién se le mandó el link con ?de=<clave> y si entró.
+      const lista = F.probadores?.[a.nombre];
+      if (Array.isArray(lista) || (v.lista || []).some(d => d.origen)) {
+        const por = {};
+        for (const d of v.lista || []) { if (!d.origen) continue; const o = (por[d.origen.toLowerCase()] ||= { equipos: 0, entradas: 0, ultima: '', primera: '', equipo: '' });
+          o.equipos++; o.entradas += d.entradas || 0; if ((d.ultima || '') > o.ultima) { o.ultima = d.ultima || ''; o.equipo = d.equipo || ''; } if (!o.primera || (d.primera && d.primera < o.primera)) o.primera = d.primera || ''; }
+        const prob = (lista || []).map(p => ({ ...p, uso: por[String(p.de || '').toLowerCase()] || null }));
+        for (const [de, uso] of Object.entries(por)) if (!prob.some(p => String(p.de || '').toLowerCase() === de)) prob.push({ de, nombre: de, detalle: 'Entró con un link que no está en la lista', uso });
+        app(a.nombre).probadores = prob;
+      }
       items.push({ nombre: a.nombre, valor: fmt(v.dispositivos || 0), num: v.dispositivos || 0, unidad: 'personas (equipos)', detalle: `${fmt(v.entradas || 0)} entradas en total · hoy ${fmt(hoy ? hoy.dispositivos : 0)} personas · ${fmt(sem)} entradas en 7 días` });
       for (const t of top) items.push({ nombre: '· ' + t.nombre, valor: fmt(t.n), unidad: 'usos', sub: true });
     } catch (e) { items.push({ nombre: a.nombre, valor: 'Error', estado: 'espera', detalle: e.message }); }
