@@ -322,6 +322,7 @@ const fd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) :
 const baseN = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const mismaApp = (texto, nombre) => { const t = baseN(texto), n = baseN(nombre), corto = n.split(/[:(]/)[0].trim(); return t.includes(corto) || t.includes(corto.split(' ')[0] + ' ') && corto.split(' ')[0].length > 4; };
 const ICONO_APP = { carrera: '🏎️', truco: '🃏', filakot: '🧵', tatamigo: '🥋', pasaled: '💡', maestro: '🎓' };
+const NOMBRE_APP = { carrera: 'Carrera en Miniatura', truco: 'Anotador de Truco', filakot: 'FilaKot 3D', tatamigo: 'TatamiGo', pasaled: 'PasaLED' };
 const icApp = a => ICONO_APP[a.clave] || '📱';
 const idApp = a => 'app:' + (a.clave || baseN(a.nombre).replace(/\W+/g, '-'));
 // Serie del historial ({fecha: valor}) → [{fecha, n}] ordenada, últimos N días.
@@ -414,7 +415,7 @@ function fichaProyecto(p) {
 }
 // Lista de vistas del desplegable (se arma con los datos).
 function listaVistas(D, A) {
-  const L = [['todos', '🏠 Todo de un vistazo'], ['ganancias', '💰 Ganancias'], ['apps', '📱 Todas las apps']];
+  const L = [['todos', '🏠 Todo de un vistazo'], ['ganancias', '💰 Ganancias'], ['publicaciones', '📣 Publicaciones'], ['apps', '📱 Todas las apps']];
   for (const a of A) L.push([idApp(a), '   ' + icApp(a) + ' ' + a.nombre.split(':')[0]]);
   L.push(['3d', '🧩 Modelos 3D (Cults3D)'], ['youtube', '▶️ YouTube'], ['portales', '🌐 Juegos web (portales)'], ['camino', '🛠️ Apps en camino']);
   (D.proyectos || []).forEach((p, i) => L.push(['proy:' + i, '💼 ' + p.nombre]));
@@ -444,6 +445,8 @@ function pintar(D) {
     const ficha = (ir, ic, t, v, s, sp, color, chip) => `<div class="mosaico" data-ir="${ir}" role="button" tabindex="0"><div class="mt">${ic} ${esc(t)}${chip || ''}</div><div class="mv"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="ms">${s}</div>${sp ?? ''}<span class="ir">Ver ›</span></div>`;
     let m = '';
     m += ficha('ganancias', '💰', 'Ganancias', usd(I?.mesUSD || 0), 'este mes · para cobrar ' + usd(I?.cobrarUSD || 0), chispa(serieH(H['total|ingresos']), '#ffc53d'), 'var(--oro)');
+    const PB = D.publicaciones; if (PB) { const ult = (PB.publicaciones || []).slice(-1)[0], mal = PB.salud && PB.salud.ok === false;
+      m += ficha('publicaciones', '📣', 'Publicaciones', ult ? (ICONO_APP[ult.app] || '📱') + ' ' + fd(ult.fecha.slice(0, 10)).slice(0, 5) : '—', ult ? 'última · ' + (NOMBRE_APP[ult.app] || ult.app) : 'todavía nada', `<div class="puntos">${(PB.publicaciones || []).slice(-14).map(x => `<i class="${x.resultado ? (/no/.test(x.resultado) ? 'alerta' : 'bien') : ''}" title="${esc(fd(x.fecha.slice(0, 10)))} · ${esc(NOMBRE_APP[x.app] || x.app)}"></i>`).join('')}</div>`, null, mal ? '<span class="chip alerta">⚠️ revisar</span>' : '<span class="chip bien">✓</span>'); }
     for (const a of A) m += ficha(idApp(a), icApp(a), a.nombre.split(':')[0], num(a.abrieronHoy ?? 0), 'celus hoy' + (a.activas != null ? ' · ' + num(a.activas) + ' la tienen' : a.descargasRango ? ' · ' + a.descargasRango + ' descargas' : ''), chispa(serieH(H['viva|' + a.nombre]), '#3ecf7a'), null, sugPend.some(it => mismaApp(it.nombre + ' ' + (it.detalle || ''), a.nombre)) ? '<span class="chip espera">💡 idea</span>' : a.salud && a.salud.estado !== 'bien' ? `<span class="chip alerta">${esc(a.salud.valor)}</span>` : '');
     if (C3) m += ficha('3d', '🧩', 'Modelos 3D', C3.disponible.toFixed(2) + ' ' + C3.mon, `para cobrar · ${(C3.retenido).toFixed(2)} retenidos`, chispa(serieH(H['cults|Descargas totales']), '#c78bff'));
     if (yt.length) m += ficha('youtube', '▶️', 'YouTube', num(yt.reduce((t, c) => t + (nro(c.valor) || 0), 0)), 'suscriptores en ' + yt.length + ' canales', chispa(serieH(H['youtube|' + (yt.find(c => /bogni/i.test(c.nombre)) || yt[0]).nombre]), '#ff6257'));
@@ -477,6 +480,30 @@ function pintar(D) {
     const hi = serieH(H['total|ingresos'], 60);
     if (hi.length > 2) g += `<section class="card ancha" data-k="g-hist"><h2>📊 Cómo fue creciendo lo ganado en el mes <small>suma de todas las fuentes</small></h2>${lineas({ 'Ganado en el mes (US$)': hi }, 'US$')}</section>`;
     h += `<div class="grilla">${g}</div>`;
+  }
+  // ---------- PUBLICACIONES (gestor de publicaciones de la PC) ----------
+  else if (VISTA === 'publicaciones') {
+    const PB = D.publicaciones;
+    if (!PB) h += '<p class="vacio">Todavía no hay datos del gestor de publicaciones. Aparecen después de su primera corrida (todos los días a las 10:00).</p>';
+    else {
+      const L = PB.publicaciones || [], sal = PB.salud || {}, hace30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+      const ult30 = L.filter(x => x.fecha.slice(0, 10) >= hace30), conRes = ult30.filter(x => x.resultado), completas = conRes.filter(x => !/no/.test(x.resultado)).length;
+      const pr = new Date(PB.proxima);
+      h += `<div class="kpis">${grande('🩺 Estado', sal.ok === false ? '⚠️ Revisar' : '✓ Todo bien', sal.ig_cuota ? 'Instagram hoy ' + sal.ig_cuota : 'revisado ' + fh(PB.actualizado), sal.ok === false ? 'var(--baja)' : 'var(--sube)')}${grande('📣 Publicadas', num(ult30.length), 'en los últimos 30 días')}${grande('✅ Completas', conRes.length ? Math.round(completas / conRes.length * 100) + '%' : '—', 'salieron en las 3 redes')}${grande('⏰ Próxima', pr.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' }) + ' ' + pr.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), 'la elige sola')}</div>`;
+      let g = '';
+      if (sal.problemas?.length || sal.avisos?.length) g += `<section class="card ancha" data-k="p-salud"><h2>🔧 Para arreglar</h2>${(sal.problemas || []).map(p => `<div class="aviso rojo">⚠️ <span><b>${esc(p.que)}</b><br>👉 ${esc(p.arreglo)}</span></div>`).join('')}${(sal.avisos || []).map(a => `<div class="aviso amarillo">ℹ️ <span>${esc(a)}</span></div>`).join('')}</section>`;
+      const red = (ok, n) => ok === undefined ? '' : `<span class="chip ${ok ? 'bien' : 'alerta'}">${ok ? '✓' : '✗'} ${n}</span>`;
+      g += `<section class="card ancha" data-k="p-lista"><h2>🗓️ Qué se publicó <small>lo más nuevo arriba</small></h2>${L.slice().reverse().slice(0, 20).map(x => `<div class="fila ${x.resultado && /no/.test(x.resultado) ? 'alerta' : ''}"><span class="n">${ICONO_APP[x.app] || '📱'} <b>${esc(NOMBRE_APP[x.app] || x.app)}</b></span><span class="v"><small>${esc(fd(x.fecha.slice(0, 10)).slice(0, 5))}${x.fecha.length > 10 ? ' ' + esc(x.fecha.slice(11, 16)) : ''}</small></span>${x.fb !== undefined ? `<span class="x" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${red(x.fb, 'Facebook')}${red(x.ig, 'Instagram')}${red(x.tg, 'Telegram')}${x.fb_id ? `<a href="https://www.facebook.com/${esc(x.fb_id)}" target="_blank" rel="noopener">ver en Facebook ↗</a>` : ''}</span>` : ''}${x.motivo ? `<span class="x"><span>${x.ia ? '🧠 ' : ''}${esc(x.motivo)}</span></span>` : ''}</div>`).join('') || '<p class="vacio">Nada todavía.</p>'}</section>`;
+      const cnt = {}; for (const x of ult30) cnt[x.app] = (cnt[x.app] || 0) + 1;
+      g += `<section class="card" data-k="p-apps"><h2>📊 Cuántas veces salió cada app <small>últimos 30 días</small></h2>${hbarras(Object.keys(NOMBRE_APP).map(k => ({ n: (ICONO_APP[k] || '') + ' ' + NOMBRE_APP[k], v: cnt[k] || 0, t: String(cnt[k] || 0) })))}</section>`;
+      const UE = PB.ultimaEleccion;
+      if (UE?.puntajes) g += `<section class="card" data-k="p-puntos"><h2>🧠 Cómo eligió la última vez <small>puntaje de cada app</small></h2>${hbarras(Object.entries(UE.puntajes).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ n: (ICONO_APP[k] || '') + ' ' + (NOMBRE_APP[k] || k), v: Math.max(0, v), t: String(v) })))}${UE.motivo ? `<div class="ahora">${UE.ia ? '🧠 ' : ''}${esc(UE.motivo)}</div>` : ''}</section>`;
+      const pros = (PB.prospectos || []).slice().reverse();
+      if (pros.length) g += `<section class="card" data-k="p-pros"><h2>🎯 Prospectos enviados a tu Telegram <small>los mandás vos</small></h2>${pros.slice(0, 15).map(x => `<div class="fila sub"><span class="n">${x.tipo === 'registrada' ? '⭐' : '🔎'} ${esc(x.nombre)} <small>${esc(NOMBRE_APP[x.app] || x.app)}</small></span><span class="v"><small>${esc(fd(x.fecha))}</small></span></div>`).join('')}</section>`;
+      const OB = PB.objetivos || {};
+      if (Object.keys(OB).length) g += `<section class="card" data-k="p-obj"><h2>🎯 Objetivos que tiene en cuenta</h2>${Object.entries(OB).map(([k, o]) => `<div class="fila"><span class="n">${ICONO_APP[k] || '📱'} ${esc(NOMBRE_APP[k] || k)}</span><span class="v">+${esc(o.peso)}</span><span class="x"><span>${esc(o.motivo || '')}</span></span></div>`).join('')}</section>`;
+      h += `<div class="grilla">${g}</div>`;
+    }
   }
   // ---------- TODAS LAS APPS ----------
   else if (VISTA === 'apps') {
