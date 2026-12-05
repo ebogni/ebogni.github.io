@@ -612,11 +612,26 @@ const CLAVES_PC = [
 ];
 async function verConf() {
   const c = $('conf'); c.hidden = !c.hidden; if (c.hidden) return;
+  await pintarConf();
+}
+// Después de guardar una clave, el tablero se fija solo cada 10 s si la PC ya la recibió (y la probó), sin reabrir ⚙️.
+async function seguirClave(n) {
+  for (let i = 0; i < 24; i++) {
+    await new Promise(r => setTimeout(r, 10000));
+    if ($('conf').hidden) return;
+    const est = await pintarConf(); const cl = (est && est.claves) || {};
+    if (cl[n + '_error']) { avisar('Hay un problema con la clave', esc(cl[n + '_error']), true, 12); return; }
+    if (cl[n] && cl[n] !== 'cargada antes' && (Date.now() - aFecha(cl[n])) < 15 * 60000) { avisar('✓ Clave recibida', esc(cl[n]), false, 10); return; }
+  }
+}
+function aFecha(t) { const m = /(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/.exec(t || ''); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; }
+async function pintarConf() {
   let est = {}; try { est = await (await fetch('claves-pc-estado.json?' + Date.now(), { cache: 'no-store' })).json(); } catch (e) { }
   const cl = est.claves || {};
   $('confLista').innerHTML = CLAVES_PC.map(([n, t, d]) => `<div class="clave"><b>${t} ${cl[n] ? '<span class="ok">✓ cargada' + (cl[n] !== 'cargada antes' ? ' el ' + esc(cl[n]) : '') + '</span>' : '<span class="falta">· falta</span>'}</b><small>${d}</small>${cl[n + '_error'] ? '<br><small class="falta">' + esc(cl[n + '_error']) + '</small>' : ''}
     <div class="fila2"><input type="password" autocomplete="off" placeholder="Pegala acá" data-n="${n}"><button data-g="${n}">Guardar</button></div></div>`).join('');
   $('confPc').textContent = est.pc ? 'Tu PC se fijó por última vez el ' + est.pc + '.' : 'Tu PC todavía no se conectó (prendela y esperá un minuto).';
+  return est;
 }
 document.addEventListener('click', async e => {
   if (e.target.id === 'btnConf') { verConf(); return; }
@@ -635,7 +650,7 @@ document.addEventListener('click', async e => {
     const f = [...new Uint8Array(await crypto.subtle.sign('HMAC', mk, new TextEncoder().encode(n + '|' + cif)))].map(x => x.toString(16).padStart(2, '0')).join('');
     const r = await fetch('claves-pc.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'nombre=' + n + '&cifrado=' + encodeURIComponent(cif) + '&firma=' + f });
     if (!r.ok) throw new Error('el servidor dijo ' + r.status);
-    inp.value = ''; g.textContent = '✓ Enviada'; avisar('Clave enviada', 'Tu PC la guarda en menos de un minuto. Volvé a abrir ⚙️ para ver el ✓.', false, 6);
+    inp.value = ''; g.textContent = '✓ Enviada'; avisar('Clave enviada', 'Tu PC la guarda y la prueba en un minuto o dos. Esta pantalla se actualiza sola.', false, 8); seguirClave(n);
   } catch (er) { g.disabled = false; g.textContent = 'Guardar'; avisar('No pude mandar la clave', er.message, true, 8); }
 });
 function avisar(titulo, texto, mal, seg) {
