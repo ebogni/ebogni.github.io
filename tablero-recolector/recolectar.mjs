@@ -553,7 +553,10 @@ for (const [k, n] of [['playgama', 'Playgama'], ['crazygames', 'CrazyGames'], ['
 const sumar = k => fuentesPlata.reduce((t, x) => t + (x[k] || 0), 0);
 const INGRESOS = { mesUSD: sumar('mesUSD'), cobrarUSD: sumar('cobrarUSD'), fuentes: fuentesPlata, cotizacion: cot };
 (hist['total|ingresos'] ||= {})[dia] = INGRESOS.mesUSD;
-const datos = { v: 2, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, apps: Object.values(APPS).sort((a, b) => (b.ganMes || 0) - (a.ganMes || 0) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
+// Gestor de publicaciones (PC): deja publicaciones-pc.json en esta carpeta privada (PC\gestor\subir-estado.ps1). Va cifrado con el resto.
+let PUBLI = null; try { PUBLI = JSON.parse(fs.readFileSync(DIR + 'publicaciones-pc.json', 'utf8')); } catch (e) { }
+if (PUBLI?.salud && PUBLI.salud.ok === false) for (const p of PUBLI.salud.problemas || []) avisos.push('Publicaciones: ' + p.que + ' → ' + p.arreglo);
+const datos = { v: 2, publicaciones: PUBLI, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, apps: Object.values(APPS).sort((a, b) => (b.ganMes || 0) - (a.ganMes || 0) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
 fs.writeFileSync(SALIDA, JSON.stringify(await cifrar(K, datos)));
 // PasaLED versión web: cuando la app aparece en Google Play, la página de descarga (pasaled/) pasa a mostrar el botón de Play.
 try {
