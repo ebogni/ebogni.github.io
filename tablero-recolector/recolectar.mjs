@@ -284,6 +284,21 @@ async function clics() {
     const nom = de[0].toUpperCase() + de.slice(1), a = ayer(nom), hoy = a == null ? null : n - a;
     items.push({ nombre: nom, valor: fmt(n), num: n, unidad: 'clics', detalle: `${fmt(play)} fueron a Google Play · ${fmt(demo)} a la demo${hoy != null ? ` · +${fmt(hoy)} hoy` : ''}` });
   }
+  // Juego de la Carrera: cuántas carreras arrancan, terminan y se abandonan por modo, y dónde se va la gente (contadores del juego).
+  const juegoPrev = (previo?.apps || []).find(x => x.juego)?.juego;
+  if (juegoPrev && Date.now() - (juegoPrev.leido || 0) < 3600e3) app('Carrera en Miniatura').juego = juegoPrev; // se lee una vez por hora (son muchos contadores)
+  else try {
+    const MODOS = [['n1', 'Nivel 1'], ['n2', 'Nivel 2'], ['n3', 'Nivel 3'], ['n4a5', 'Nivel 4-5'], ['n6mas', 'Nivel 6+'], ['batalla', 'Batalla'], ['libre', 'Carrera libre'], ['dos', 'Dos jugadores'], ['dia', 'Pista del día'], ['camp', 'Campeonato']];
+    const LUG = ['menu_inicio', 'menu_paso1', 'menu_paso2', 'menu_paso3', 'menu_niveles', 'pausa', 'carrera', 'cuenta', 'fin', 'festejo', 'explotado', 'publi'];
+    const juego = { filas: [], filasWeb: [], salidas: [], leido: Date.now() };
+    for (const [pre, dest] of [['', 'filas'], ['web-', 'filasWeb']]) for (const [k, n] of MODOS) {
+      const [l, t, a] = await Promise.all(['carrera_largo', 'carrera_termino', 'carrera_abandonada'].map(e => leer(`carrera-${pre}${e}-${k}`)));
+      if (l) juego[dest].push({ modo: n, largan: l, terminan: t, abandonan: a });
+    }
+    for (const pre of ['', 'web-']) for (const k of LUG) { const v = await leer(`carrera-${pre}salida-${k}`); if (v) juego.salidas.push({ lugar: (pre ? 'Web · ' : '') + k.replace('menu_', 'menú ').replace('_', ' '), n: v }); }
+    juego.salidas.sort((a, b) => b.n - a.n);
+    app('Carrera en Miniatura').juego = juego;
+  } catch (e) { console.log('juego carrera:', e.message); }
   if (!items.length) items.push({ nombre: 'Todavía nadie tocó el link', valor: '0', detalle: 'Cuenta los clics en ebogni.github.io/carrera/jugar.html?de=...', estado: 'espera' });
   if (fallas) items.push({ nombre: 'Contador lento', valor: fallas + ' sin leer', detalle: 'Se muestra el último valor conocido', estado: 'espera', sub: true });
   return { id: 'clics', titulo: 'Clics en el link del juego', icono: '👆', items, total: tot };
@@ -570,6 +585,7 @@ const INGRESOS = { mesUSD: sumar('mesUSD'), cobrarUSD: sumar('cobrarUSD'), fuent
 // Gestor de publicaciones (PC): deja publicaciones-pc.json en esta carpeta privada (PC\gestor\subir-estado.ps1). Va cifrado con el resto.
 let PUBLI = null; try { PUBLI = JSON.parse(fs.readFileSync(DIR + 'publicaciones-pc.json', 'utf8')); } catch (e) { }
 if (PUBLI?.salud && PUBLI.salud.ok === false) for (const p of PUBLI.salud.problemas || []) avisos.push('Publicaciones: ' + p.que + ' → ' + p.arreglo);
+{ const jp = (previo?.apps || []).find(x => x.juego)?.juego; if (jp && !Object.values(APPS).some(a => a.juego)) app('Carrera en Miniatura').juego = jp; } // si esta vuelta no leyó los contadores
 const datos = { v: 2, publicaciones: PUBLI, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, apps: Object.values(APPS).sort((a, b) => (b.ganMes || 0) - (a.ganMes || 0) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
 fs.writeFileSync(SALIDA, JSON.stringify(await cifrar(K, datos)));
 // PasaLED versión web: cuando la app aparece en Google Play, la página de descarga (pasaled/) pasa a mostrar el botón de Play.
