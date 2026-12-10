@@ -1,6 +1,7 @@
 {
- "_LEEME": "Versión web de PasaLED (la que se baja de esta página). enPlay lo pone solo el tablero cuando la app aparece en Google Play: la página deja de ofrecer la descarga. La app web se traba sola cuando ve la app en Play; bloquear=true la traba antes, a mano.",
- "enPlay": false,
+ "_LEEME": "Versión web de PasaLED. enPlay=true: PasaLED ya está en Google Play (desde el 16/11/2026); la página ofrece Play y el APK de Play. La app web vieja se traba sola al ver la ficha de Play.",
+ "enPlay": true,
+ "enPlayDesde": "2026-11-16",
  "bloquear": false,
  "version": 21
 }
