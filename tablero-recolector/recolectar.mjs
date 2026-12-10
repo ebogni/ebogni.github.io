@@ -476,7 +476,7 @@ async function estadisticas() {
       const [v, u] = await Promise.all([fetch(a.api + '?accion=visitas').then(r => r.json()), fetch(a.api + '?accion=usos').then(r => r.json())]);
       const dias = Object.entries(v.dias || {}), hoy = dias.length ? dias[dias.length - 1][1] : null;
       const sem = dias.slice(-7).reduce((t, [, x]) => t + (x.entradas || 0), 0);
-      const top = (u.semana && u.semana.length ? u.semana : u.total || []).slice(0, 5).map(([n, c]) => ({ nombre: String(n).replace(/^[^·]*·\s*/, ''), n: c }));
+      const top = (u.semana && u.semana.length ? u.semana : u.total || []).slice(0, 8).map(([n, c]) => ({ nombre: String(n).replace(/^[^·]*·\s*/, ''), n: c }));
       Object.assign(app(a.nombre), { personasWeb: v.dispositivos || 0, entradasWeb: v.entradas || 0, entradasHoyWeb: hoy ? hoy.entradas : 0, personasHoyWeb: hoy ? hoy.dispositivos : 0, entradasSemWeb: sem, masUsado: top,
         serieWeb: dias.map(([f, x]) => ({ fecha: f, n: x.dispositivos || 0 })) });
       // 🧪 Probadores (fuentes.json > probadores[nombre de la app]): a quién se le mandó el link con ?de=<clave> y si entró.
