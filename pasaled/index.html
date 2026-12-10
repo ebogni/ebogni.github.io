@@ -24,29 +24,14 @@ footer{margin-top:40px;color:var(--gris);font-size:.85em}
 <div class="panel" aria-hidden="true"><p>¡ABIERTO! ★ PROMO 2x1 ★ PASÁ SIN GOLPEAR</p></div>
 <p>Cargá mensajes en tu cartel LED de texto pasante: la app se conecta sola al Wi-Fi del cartel, manda el mensaje y vuelve a tu internet. Con efectos, letras, íconos, dibujo a mano, horarios y brillo.</p>
 
-<section id="web">
-  <a class="boton" id="descargar" href="PasaLED.apk" download>Descargar PasaLED para Android</a>
-  <p class="nota">Versión de adelanto, completa y gratis · Android 7 o más nuevo</p>
-  <h2>Cómo instalarla</h2>
-  <ol>
-    <li>Tocá <b>Descargar</b> y abrí el archivo cuando termine.</li>
-    <li>Si el celular avisa que es de una fuente desconocida, tocá <b>Configuración</b>, activá <b>Permitir de esta fuente</b> y volvé.</li>
-    <li>Tocá <b>Instalar</b>. Listo: abrí PasaLED y buscá tu cartel.</li>
-  </ol>
-  <p class="nota">Cuando PasaLED salga en Google Play, esta versión te va a avisar para que te pases a la de Play.</p>
-</section>
-
-<section id="play" hidden>
-  <a class="boton" href="https://play.google.com/store/apps/details?id=com.ebogni.pasaled">Bajala gratis en Google Play</a>
-  <p class="nota">PasaLED ya está en Google Play. Si tenías la versión de esta página, bajá la de Play y desinstalá la vieja.</p>
+<section id="play">
+  <a class="boton" href="https://play.google.com/store/apps/details?id=com.ebogni.pasaled&amp;referrer=utm_source%3Dvikingzone">Bajala gratis en Google Play</a>
+  <p class="nota">Gratis · Android 7 o más nuevo · Pro de un solo pago, sin suscripción</p>
+  <h2>¿No tenés Google Play?</h2>
+  <p>Bajá la misma app directo desde acá: <a href="https://vikingzone.app/descargas/pasaled.apk" download>PasaLED para Android (APK)</a>. Si el celular avisa que es de una fuente desconocida, tocá <b>Configuración</b>, activá <b>Permitir de esta fuente</b> y volvé a tocar <b>Instalar</b>.</p>
+  <p class="nota">Si tenías la versión de adelanto que se bajaba de esta página, desinstalala y bajá esta.</p>
 </section>
 
 <footer>Hecho por VikingZone · <a href="privacidad.html">Privacidad</a></footer>
 </main>
-<script>
-// Si el tablero vio que PasaLED ya está en Play (o se trabó a mano), la página deja de ofrecer la descarga.
-fetch('estado-web.json?t=' + Date.now()).then(r => r.json()).then(e => {
-  if (e.enPlay || e.bloquear) { document.getElementById('web').hidden = true; document.getElementById('play').hidden = false; }
-}).catch(() => {});
-</script>
 </body></html>
