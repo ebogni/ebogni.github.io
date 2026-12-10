@@ -353,6 +353,16 @@ async function viva() {
     // Lo mismo, guardado en la tarjeta de la app (al instante).
     Object.assign(app(a.nombre), { clave: a.clave, promo: a.promo || null, abrieronHoy: hoy, abrieronAyer: ayer, nuevasAviso: ins,
       canales: [...porCanal].sort((x, y) => y[1] - x[1]).map(([c, n]) => ({ nombre: NOM[c] || c, n })) });
+    // Uso por sección (si la app lo manda): celus distintos por día en cada sección, sumados en 7 y 30 días.
+    if (a.usos?.length) {
+      const usos = [];
+      for (const [k, etiqueta] of a.usos) {
+        const kk = [...Array(30).keys()].map(d => `${a.clave}-uso-${k}-${dia(d)}`);
+        const vv = await Promise.all(kk.map((x, d) => d < 2 || !(x in CRUDOS) ? leer(x) : CRUDOS[x]));
+        usos.push({ clave: k, nombre: etiqueta, hoy: vv[0], semana: vv.slice(0, 7).reduce((t, n) => t + n, 0), mes: vv.reduce((t, n) => t + n, 0) });
+      }
+      app(a.nombre).usos = usos.sort((x, y) => y.semana - x.semana || y.mes - x.mes);
+    }
     items.push({ nombre: a.nombre, valor: fmt(hoy), num: hoy, unidad: 'celus hoy',
       detalle: `Ayer ${fmt(ayer)} · ${fmt(ins)} instalaciones nuevas desde que salió el aviso` });
     porCanal.sort((x, y) => y[1] - x[1]);
