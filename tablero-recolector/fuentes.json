@@ -402,6 +402,10 @@
     {
       "nombre": "PlacaGo",
       "api": "https://vikingzone.app/placago/api.php"
+    },
+    {
+      "nombre": "TatamiGo",
+      "api": "https://tatamigo.vikingzone.app/api/medidor.php"
     }
   ],
   "_estadisticas": "Apps web con estadísticas propias (api.php?accion=visitas y ?accion=usos): personas que entraron, entradas y lo más usado. Salen en la tarjeta de la app del tablero.",
