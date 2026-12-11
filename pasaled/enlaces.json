@@ -1,10 +1,10 @@
 {
-  "_ayuda": "Links de '¿Necesitás un cartel?' en PasaLED, por país (código de 2 letras). Son links de afiliado (Mercado Libre en Latinoamérica, AliExpress en el resto): Mercado Libre o AliExpress venden y envían, y pagan la comisión. url vacía = la fila no aparece. titulo y detalle son opcionales.",
+  "_ayuda": "Links de '¿Necesitás un cartel?' en PasaLED, por país (código de 2 letras). Son links de afiliado (Mercado Libre en Latinoamérica, AliExpress en el resto): Mercado Libre o AliExpress venden y envían, y pagan la comisión. url vacía = la fila no aparece. titulo y detalle son opcionales. AR: cartel LED Wi-Fi rojo programable desde el celular (MLAU381894788, el tipo que carga PasaLED), link generado el 10/12/2026 con el Generador de productos recomendados de la cuenta vikingzone3d (etiqueta es20261124074823267); abre el producto en el perfil social, con otros carteles abajo. Los demás países necesitan su propio programa de afiliados (Mercado Livre, MX, etc.) o AliExpress.",
   "paises": {
     "AR": {
-      "url": "",
+      "url": "https://meli.la/2LU9rnm",
       "titulo": "",
-      "detalle": "Mercado Libre"
+      "detalle": "Mercado Libre · Patrocinado"
     },
     "BR": {
       "url": "",
