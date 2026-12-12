@@ -1,40 +1,15 @@
 {
-  "_ayuda": "Links de '¿Necesitás un cartel?' en PasaLED, por país (código de 2 letras). Son links de afiliado (Mercado Libre en Latinoamérica, AliExpress en el resto): Mercado Libre o AliExpress venden y envían, y pagan la comisión. url vacía = la fila no aparece. titulo y detalle son opcionales. AR: cartel LED Wi-Fi rojo programable desde el celular (MLAU381894788, el tipo que carga PasaLED), link generado el 10/12/2026 con el Generador de productos recomendados de la cuenta vikingzone3d (etiqueta es20261124074823267); abre el producto en el perfil social, con otros carteles abajo. Los demás países necesitan su propio programa de afiliados (Mercado Livre, MX, etc.) o AliExpress.",
+  "_ayuda": "Links de '¿Necesitás un cartel?' en PasaLED, por país (código de 2 letras). Son links de afiliado (Mercado Libre en Latinoamérica, AliExpress en el resto): Mercado Libre o AliExpress venden y envían, y pagan la comisión. url vacía = la fila no aparece. titulo y detalle son opcionales. AR: cartel LED Wi-Fi rojo programable desde el celular (MLAU381894788, el tipo que carga PasaLED), link generado el 10/12/2026 con el Generador de productos recomendados de la cuenta vikingzone3d (etiqueta es20261124074823267); abre el producto en el perfil social, con otros carteles abajo. Resto del mundo (12/12/2026): placa Huidu HD-W63 Wi-Fi monocolor de AliExpress (producto 32704465045, compatible con PasaLED; AliExpress no vende carteles monocolor Wi-Fi armados), link de la cuenta de afiliados de AliExpress Portals de VikingZone. Ojo: un país que figure en 'paises' con url vacía NO cae en 'resto', por eso solo queda AR.",
   "paises": {
     "AR": {
       "url": "https://meli.la/2LU9rnm",
       "titulo": "",
       "detalle": "Mercado Libre · Patrocinado"
-    },
-    "BR": {
-      "url": "",
-      "titulo": "",
-      "detalle": "Mercado Livre"
-    },
-    "MX": {
-      "url": "",
-      "titulo": "",
-      "detalle": "Mercado Libre"
-    },
-    "CL": {
-      "url": "",
-      "titulo": "",
-      "detalle": "Mercado Libre"
-    },
-    "UY": {
-      "url": "",
-      "titulo": "",
-      "detalle": "Mercado Libre"
-    },
-    "CO": {
-      "url": "",
-      "titulo": "",
-      "detalle": "Mercado Libre"
     }
   },
   "resto": {
-    "url": "",
+    "url": "https://s.click.aliexpress.com/e/_c4S4kDiN",
     "titulo": "",
-    "detalle": "AliExpress"
+    "detalle": "AliExpress · Huidu HD-W63 Wi-Fi"
   }
 }
