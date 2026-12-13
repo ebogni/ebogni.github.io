@@ -77,7 +77,8 @@ async function instalaciones(tok, pkg) {
   if (!filas.length) return null;
   filas.sort((a, b) => a.Date < b.Date ? -1 : 1);
   const u = filas[filas.length - 1], ult7 = filas.slice(-7), n = k => +(u[k] || 0);
-  return { fecha: u.Date, total: n('Total User Installs'), activos: n('Active Device Installs'), semana: ult7.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), bajasSemana: ult7.reduce((t, f) => t + +(f['Daily User Uninstalls'] || 0), 0) };
+  // 13/12/2026: Google dejó la columna 'Total User Installs' siempre en 0; se suman las altas diarias de los informes que hay (2 meses) y se usa el número público de Play si es mayor.
+  return { fecha: u.Date, total: n('Total User Installs') || filas.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), activos: n('Active Device Installs'), semana: ult7.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), bajasSemana: ult7.reduce((t, f) => t + +(f['Daily User Uninstalls'] || 0), 0) };
 }
 
 let TOKG = null; // token de Google para leer los informes de Play
@@ -93,8 +94,8 @@ async function play() {
     try {
       const d = await gplay.app({ appId: a.id, lang: 'es', country: 'ar' });
       let ins = null; if (tok) { try { ins = await instalaciones(tok, a.id); } catch (e) { errIns = e.message; } }
-      Object.assign(app(a.nombre), { play: d.url, descargasRango: d.installs, descargasMin: d.minInstalls, puntaje: d.score, votos: d.ratings, version: d.version, ...(ins ? { instalaciones: ins.total, activas: ins.activos, nuevas7: ins.semana, bajas7: ins.bajasSemana, datoDel: ins.fecha } : {}) });
-      if (ins) items.push({ nombre: a.nombre, valor: fmt(ins.total), unidad: 'instalaciones', detalle: `${fmt(ins.activos)} la tienen instalada hoy · +${fmt(ins.semana)} nuevas y −${fmt(ins.bajasSemana)} bajas en 7 días · ★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · dato del ${ins.fecha}`, link: d.url, num: ins.total });
+      Object.assign(app(a.nombre), { play: d.url, descargasRango: d.installs, descargasMin: d.minInstalls, puntaje: d.score, votos: d.ratings, version: d.version, ...(ins ? { instalaciones: Math.max(ins.total, d.minInstalls || 0), activas: ins.activos, nuevas7: ins.semana, bajas7: ins.bajasSemana, datoDel: ins.fecha } : {}) });
+      if (ins) items.push({ nombre: a.nombre, valor: fmt(Math.max(ins.total, d.minInstalls || 0)), unidad: 'instalaciones', detalle: `${fmt(ins.activos)} la tienen instalada hoy · +${fmt(ins.semana)} nuevas y −${fmt(ins.bajasSemana)} bajas en 7 días · ★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · dato del ${ins.fecha}`, link: d.url, num: Math.max(ins.total, d.minInstalls || 0) });
       else items.push({ nombre: a.nombre, valor: d.installs || fmt(d.minInstalls), unidad: 'descargas', detalle: `★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · versión ${d.version || '—'} · actualizada ${d.updated ? new Date(d.updated).toLocaleDateString('es-AR') : '—'}`, link: d.url, num: d.minInstalls });
     } catch (e) { app(a.nombre).noFigura = true; items.push({ nombre: a.nombre, valor: 'No figura', detalle: 'Google Play no la muestra (en revisión o sin publicar)', estado: 'alerta' }); }
     if (a.web || F.web?.[a.nombre]) { a.web = a.web || F.web[a.nombre]; app(a.nombre).web = a.web; const ult = items[items.length - 1]; if (ult && ult.nombre === a.nombre) ult.web = a.web; } // 🌐 versión web, si tiene
