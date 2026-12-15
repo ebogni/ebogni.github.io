@@ -135,7 +135,7 @@ details summary{cursor:pointer;color:var(--azul);font-size:.88em;margin:10px 0 4
 <main>
   <section id="login">
     <h1>📊 Tablero VikingZone</h1>
-    <form id="fLogin"><input id="clave" type="password" autocomplete="current-password" placeholder="Clave del tablero" required>
+    <form id="fLogin"><input type="text" name="username" value="tablero" autocomplete="username" hidden><input id="clave" name="password" type="password" autocomplete="current-password" placeholder="Clave del tablero" required>
     <button>Entrar</button><label class="rec"><input type="checkbox" id="recordar" checked> Recordar en este dispositivo</label></form>
     <p id="msgLogin" class="estado"></p>
   </section>
@@ -148,6 +148,9 @@ details summary{cursor:pointer;color:var(--azul);font-size:.88em;margin:10px 0 4
       <p class="conf-ayuda">Se cifran acá mismo con la llave de tu PC y viajan así: ni el servidor ni Claude las pueden leer. Tu PC las guarda en el Administrador de credenciales de Windows en menos de un minuto (tiene que estar prendida).</p>
       <div id="confLista"></div>
       <p class="conf-ayuda" id="confPc"></p>
+      <h2 style="margin-top:16px">🔑 Clave del tablero</h2>
+      <p class="conf-ayuda">Si te olvidaste la clave pero este dispositivo sigue adentro, desde acá elegís una nueva. Los otros dispositivos te la van a pedir de nuevo.</p>
+      <button type="button" id="btnClave">🔑 Cambiar la clave</button> <span id="msgClave" class="conf-ayuda"></span>
     </section>
     <div id="contenido"></div>
     <div id="gracias" hidden><div class="caja">
@@ -684,6 +687,17 @@ $('fLogin').onsubmit = async e => {
   else $('msgLogin').textContent = 'Clave incorrecta (o todavía no hay datos).';
 };
 $('btnAct').onclick = cargar;
+$('btnClave').onclick = async () => {
+  const b = $('btnClave'); b.disabled = true; $('msgClave').textContent = 'Pidiendo el link…';
+  try {
+    const t = String(Math.floor(Date.now() / 1000));
+    const mk = await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', K), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const f = [...new Uint8Array(await crypto.subtle.sign('HMAC', mk, new TextEncoder().encode('clave|' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const r = await fetch('clave-link.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 't=' + t + '&firma=' + f });
+    const c = (await r.text()).trim(); if (!r.ok || !/^[0-9a-f]{32}$/.test(c)) throw new Error('el servidor dijo ' + r.status);
+    LS.del('tablero-k'); location.href = 'nueva-clave.php?c=' + c;
+  } catch (er) { b.disabled = false; $('msgClave').textContent = 'No se pudo: ' + er.message; }
+};
 // ↻ de cada tarjeta: le pide a GitHub que vuelva a buscar esa fuente y espera los datos nuevos.
 // En el servidor propio (vikingzone.app) los datos se juntan ahí mismo: el botón ↻ le avisa al servidor y no hace falta GitHub.
 const EN_SERVIDOR = location.hostname === 'vikingzone.app';

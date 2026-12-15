@@ -9,7 +9,7 @@ if ($vivo && $_SERVER['REQUEST_METHOD'] === 'POST') {
   $a = (string)($_POST['a'] ?? ''); $b = (string)($_POST['b'] ?? '');
   if (strlen($a) < 8) $msg = 'Tiene que tener al menos 8 letras o números.';
   elseif ($a !== $b) $msg = 'Las dos no coinciden. Probá de nuevo.';
-  else { file_put_contents("$base/clave.nueva", $a); chmod("$base/clave.nueva", 0600); @unlink("$base/.codigo-clave"); @unlink(__FILE__); $listo = true; }
+  else { file_put_contents("$base/clave.nueva", $a); chmod("$base/clave.nueva", 0600); @unlink("$base/.codigo-clave"); $listo = true; }
 }
 ?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Clave nueva del tablero</title><style>body{font:18px system-ui;background:#10131c;color:#eef;display:flex;justify-content:center;padding:40px 16px}main{max-width:380px;width:100%}
