@@ -632,7 +632,7 @@ function mundoPintar(c) {
   const acc = MUNDO_CAMPOS.filter(([k]) => c[k]).map(([k, t]) => `<a class="plat-m" href="${esc(mundoLink(k, c[k]))}" target="_blank" rel="noopener">${t} ↗</a>`).join('');
   const otros = String(c.otros || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? `<a class="plat-m" href="${esc(m[2])}" target="_blank" rel="noopener">🔗 ${esc(m[1] || m[2].replace(/^https?:\/\//, '').slice(0, 30))} ↗</a>` : ''; }).join('');
   const vacio = !acc && !otros;
-  el.innerHTML = `<section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
+  el.innerHTML = `<section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m pase" data-app="mundoled" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
     ${vacio ? '<p class="vacio" style="margin-top:10px">Todavía no cargaste los enlaces del negocio. Abrí ⚙️ Configuración acá abajo.</p>' : ''}
     <div class="cuando" style="margin-top:10px">🖥️ El Publicador de videos se abre en la PC: F:\\000 - Publicador de Videos\\dist\\Publicador_MundoLEDs.exe</div></section>
   <section class="card ancha"><h2>📊 Métricas <small>${c.medidas?.fecha ? 'relevadas el ' + fd(c.medidas.fecha) : ''}</small></h2>${mundoAuto()}${(c.medidas?.filas || []).length ? c.medidas.filas.filter(f => !(mundoAutoRedes().has('youtube') && /YouTube/.test(f.n))).map(f => `<div class="fila"><span class="n">${esc(f.n)}</span><span class="v"><b>${esc(f.v)}</b>${f.s ? ` <small>${esc(f.s)}</small>` : ''}</span></div>`).join('') : `<p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude releve los números.'}</p>`}${(c.medidas?.notas || []).length ? `<h3>👀 Para mejorar</h3>${c.medidas.notas.map(n => `<div class="fila"><span class="n">${esc(n)}</span></div>`).join('')}` : ''}</section>
@@ -687,6 +687,20 @@ $('fLogin').onsubmit = async e => {
   else $('msgLogin').textContent = 'Clave incorrecta (o todavía no hay datos).';
 };
 $('btnAct').onclick = cargar;
+// Un solo login: los accesos con class="pase" abren la página ya logueada (pase firmado con la llave del tablero → pase.php).
+document.addEventListener('click', async e => {
+  const a = e.target.closest('a.pase'); if (!a || !K) return;
+  e.preventDefault();
+  const w = window.open('', '_blank');
+  try {
+    const t = String(Math.floor(Date.now() / 1000)), app = a.dataset.app;
+    const mk = await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', K), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const f = [...new Uint8Array(await crypto.subtle.sign('HMAC', mk, new TextEncoder().encode('pase|' + app + '|' + t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const fo = document.createElement('form'); fo.method = 'POST'; fo.action = 'pase.php'; fo.target = w ? w.name = 'pase' + t : '_self';
+    for (const [k, v] of Object.entries({ app, t, firma: f })) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; fo.appendChild(i); }
+    document.body.appendChild(fo); fo.submit(); fo.remove();
+  } catch (er) { if (w) w.location = a.href; else location = a.href; }
+});
 $('btnClave').onclick = async () => {
   const b = $('btnClave'); b.disabled = true; $('msgClave').textContent = 'Pidiendo el link…';
   try {
