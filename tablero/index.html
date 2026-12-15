@@ -632,7 +632,7 @@ function mundoPintar(c) {
   el.innerHTML = `<section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
     ${vacio ? '<p class="vacio" style="margin-top:10px">Todavía no cargaste los enlaces del negocio. Abrí ⚙️ Configuración acá abajo.</p>' : ''}
     <div class="cuando" style="margin-top:10px">🖥️ El Publicador de videos se abre en la PC: F:\\000 - Publicador de Videos\\dist\\Publicador_MundoLEDs.exe</div></section>
-  <section class="card ancha"><h2>📊 Métricas <small>${c.medidas?.fecha ? 'relevadas el ' + fd(c.medidas.fecha) : ''}</small></h2>${(c.medidas?.filas || []).length ? c.medidas.filas.map(f => `<div class="fila"><span class="n">${esc(f.n)}</span><span class="v"><b>${esc(f.v)}</b>${f.s ? ` <small>${esc(f.s)}</small>` : ''}</span></div>`).join('') : `<p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude releve los números.'}</p>`}${(c.medidas?.notas || []).length ? `<h3>👀 Para mejorar</h3>${c.medidas.notas.map(n => `<div class="fila"><span class="n">${esc(n)}</span></div>`).join('')}` : ''}</section>
+  <section class="card ancha"><h2>📊 Métricas <small>${c.medidas?.fecha ? 'relevadas el ' + fd(c.medidas.fecha) : ''}</small></h2>${mundoAuto()}${(c.medidas?.filas || []).length ? c.medidas.filas.filter(f => !(mundoAutoRedes().has('youtube') && /YouTube/.test(f.n))).map(f => `<div class="fila"><span class="n">${esc(f.n)}</span><span class="v"><b>${esc(f.v)}</b>${f.s ? ` <small>${esc(f.s)}</small>` : ''}</span></div>`).join('') : `<p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude releve los números.'}</p>`}${(c.medidas?.notas || []).length ? `<h3>👀 Para mejorar</h3>${c.medidas.notas.map(n => `<div class="fila"><span class="n">${esc(n)}</span></div>`).join('')}` : ''}</section>
   <section class="card ancha"><details${vacio ? ' open' : ''}><summary><b>⚙️ Configuración de enlaces</b></summary>
     <div class="mlds-form">${MUNDO_CAMPOS.map(([k, t, ph]) => `<label>${t}<input data-k="${k}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}
     <label>🔗 Otros (uno por renglón: nombre y link)<textarea data-k="otros" rows="3" placeholder="Tienda nube https://…">${esc(c.otros || '')}</textarea></label>
@@ -643,6 +643,14 @@ function mundoPintar(c) {
     try { const j = JSON.stringify(d); const r = await mundoPedir({ accion: 'guardar', datos: j, firma: await mundoFirma('mundoleds|' + j) }); MUNDO = { ...d, actualizado: r.actualizado }; mundoPintar(MUNDO); $('mldsEstado').textContent = '✓ Guardado'; }
     catch (er) { b.disabled = false; $('mldsEstado').textContent = 'No pude guardar: ' + er.message; }
   };
+}
+// Números que trae solo el recolector (sección 'mundoleds'); al lado, cuánto cambió en 7 días.
+function mundoAutoRedes() { return new Set(((ULT?.secciones || []).find(x => x.id === 'mundoleds')?.items || []).map(i => i.red)); }
+function mundoAuto() {
+  const S = (ULT?.secciones || []).find(x => x.id === 'mundoleds'); if (!S || !(S.items || []).length) return '';
+  const H = ULT.historial || {};
+  const dif = it => { const h = H['mundoleds|' + it.nombre]; if (!h) return ''; const ks = Object.keys(h).sort(); if (ks.length < 2) return ''; const ant = h[ks[Math.max(0, ks.length - 8)]], d = it.num - ant; return d ? ` <small style="color:${d > 0 ? '#3ecf7a' : '#ff6b6b'}">${d > 0 ? '▲' : '▼'} ${num(Math.abs(d))} en la semana</small>` : ''; };
+  return S.items.map(it => `<div class="fila${it.sub ? ' sub' : ''}"><span class="n">${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.nombre)}</a>` : esc(it.nombre)}</span><span class="v"><b>${esc(it.valor)}</b> <small>${esc(it.unidad || '')}${it.detalle ? ' · ' + esc(it.detalle) : ''}</small>${it.sub ? '' : dif(it)}</span></div>`).join('') + `<div class="cuando" style="margin:4px 0 10px">🔄 YouTube se actualiza solo · ${S.buscado ? 'último dato ' + hace(S.buscado) : ''}</div>`;
 }
 let MUNDO = null;
 async function mundoCargar() {
