@@ -39,6 +39,7 @@ header{display:flex;align-items:center;gap:10px;margin:4px 0 4px}h1{font-size:cl
 #gracias textarea{min-height:110px;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx)}
 #gracias select,#gracias button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);cursor:pointer}#gracias .botones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#gracias .ok{background:var(--oro);color:#111;border:0;font-weight:650}
 #gracias .trad{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;color:var(--mu);font-size:.92em}
+.mlds-acc{display:flex;flex-wrap:wrap;gap:8px}.plat-m{display:inline-block;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);text-decoration:none;font-weight:650}.plat-m:hover{border-color:var(--oro)}.mlds-form{display:grid;gap:10px;margin-top:12px}.mlds-form label{display:grid;gap:4px;font-size:.9em;color:var(--mu)}.mlds-form input,.mlds-form textarea{font:inherit;padding:8px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--tx)}.mlds-form button{justify-self:start;font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:1px solid var(--oro);background:var(--card2);color:var(--tx);cursor:pointer}
 .grilla{columns:360px;column-gap:12px}.grilla>.card{break-inside:avoid;margin:0 0 12px;display:block;width:100%}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;min-width:0}
 .card h2{font-size:1.02em;margin:0 0 10px;display:flex;gap:8px;align-items:center}.card h2 small{color:var(--mu);font-weight:400;font-size:.78em;margin-left:auto}
@@ -436,7 +437,7 @@ function fichaProyecto(p) {
 function listaVistas(D, A) {
   const L = [['todos', '🏠 Todo de un vistazo'], ['ganancias', '💰 Ganancias'], ['publicaciones', '📣 Publicaciones'], ['apps', '📱 Todas las apps']];
   for (const a of A) L.push([idApp(a), '   ' + icApp(a) + ' ' + a.nombre.split(':')[0]]);
-  L.push(['3d', '🧩 Modelos 3D (Cults3D)'], ['youtube', '▶️ YouTube'], ['portales', '🌐 Juegos web (portales)'], ['camino', '🛠️ Apps en camino']);
+  L.push(['3d', '🧩 Modelos 3D (Cults3D)'], ['youtube', '▶️ YouTube'], ['portales', '🌐 Juegos web (portales)'], ['camino', '🛠️ Apps en camino'], ['mundoleds', '🏪 MundoLEDs']);
   (D.proyectos || []).forEach((p, i) => L.push(['proy:' + i, '💼 ' + p.nombre]));
   return L;
 }
@@ -470,6 +471,7 @@ function pintar(D) {
     if (C3) m += ficha('3d', '🧩', 'Modelos 3D', C3.disponible.toFixed(2) + ' ' + C3.mon, `para cobrar · ${(C3.retenido).toFixed(2)} retenidos`, chispa(serieH(H['cults|Descargas totales']), '#c78bff'));
     if (yt.length) m += ficha('youtube', '▶️', 'YouTube', num(yt.reduce((t, c) => t + (nro(c.valor) || 0), 0)), 'suscriptores en ' + yt.length + ' canales', chispa(serieH(H['youtube|' + (yt.find(c => /bogni/i.test(c.nombre)) || yt[0]).nombre]), '#ff6257'));
     if (PW.length) m += ficha('portales', '🌐', 'Juegos web', PW.filter(p => p.estado === 'bien' || /publicad/i.test(p.valor)).length + ' / ' + PW.length, 'publicados en portales', `<div class="puntos">${PW.map(p => `<i class="${p.estado || (/rechaz/i.test(p.valor) ? 'alerta' : '')}" title="${esc(p.portal)}: ${esc(p.valor)}"></i>`).join('')}</div>`);
+    m += ficha('mundoleds', '🏪', 'MundoLEDs', '🔗', 'redes, web y accesos del negocio', '');
     if (cam.length) m += ficha('camino', '🛠️', 'Apps en camino', cam.length, cam.map(c => esc(c.nombre.split(' (')[0])).join(' · '), '');
     (D.proyectos || []).forEach((p, i) => { const C = p.cuotas || [], cob = C.filter(c => c.cobrada).reduce((t, c) => t + c.usd, 0), tot = p.totalUSD || C.reduce((t, c) => t + c.usd, 0); m += ficha('proy:' + i, '💼', p.nombre, ud(cob), 'cobrado de ' + ud(tot), progreso(cob, tot, Math.round(cob / (tot || 1) * 100) + '% cobrado', 'var(--sube)') + (p.avance ? progreso(p.avance.hechas, p.avance.total, p.avance.pct + '% desarrollado', 'var(--azul)') : ''), 'var(--sube)'); });
     h += `<h2 class="titulo">Tocá un proyecto para ver solo lo suyo</h2><div class="mosaicos">${m}</div>`;
@@ -589,13 +591,64 @@ function pintar(D) {
   else if (VISTA === 'camino') {
     h += `<div class="grilla">${cam.map(c => { const et = +(String(c.valor).match(/etapa\s*(\d+)/i) || [])[1] || 0; return `<section class="card" data-k="cam-${esc(c.nombre)}"><h2>🛠️ ${esc(c.nombre)}</h2>${et ? `<div class="etapas">${[1, 2, 3, 4, 5].map(n => `<i class="${n < et ? 'bien' : n === et ? 'espera' : ''}">${n}</i>`).join('')}</div>` : ''}<div class="ahora">${esc(c.valor)}</div>${c.subs.map(s => `<div class="fila sub"><span class="n">${esc(s.nombre)}</span><span class="v">${esc(s.valor)}</span>${s.detalle ? `<span class="x"><span>${esc(s.detalle)}</span></span>` : ''}</div>`).join('')}</section>`; }).join('') || '<p class="vacio">Nada en camino.</p>'}</div>`;
   }
+  // ---------- MUNDOLEDS: accesos y configuración de enlaces (14/12/2026) ----------
+  else if (VISTA === 'mundoleds') {
+    h += `<div class="grilla" id="mlds"><section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">Cargando…</p></section></div>`;
+  }
   // ---------- UN PROYECTO DE CLIENTE ----------
   else if (VISTA.startsWith('proy:')) {
     const p = (D.proyectos || [])[+VISTA.slice(5)];
     h += p ? `<div class="proys">${fichaProyecto(p)}</div>` : '<p class="vacio">Sin datos.</p>';
   }
   $('contenido').innerHTML = h;
+  if (VISTA === 'mundoleds') mundoCargar();
   const gr = $('contenido').querySelector('.grilla'); if (gr) ordenable(gr, 'tablero-orden-' + VISTA.replace(/:.*/, ''));
+}
+
+// ---------- MundoLEDs: enlaces guardados en el servidor (mundoleds.php, firmado con la llave del tablero) ----------
+const MUNDO_CAMPOS = [
+  ['instagram', '📸 Instagram', 'https://instagram.com/…'], ['facebook', '📘 Facebook', 'https://facebook.com/…'],
+  ['tiktok', '🎵 TikTok', 'https://tiktok.com/@…'], ['youtube', '▶️ YouTube', 'https://youtube.com/@…'],
+  ['web', '🌐 Web', 'https://…'], ['maps', '📍 Google Maps', 'https://maps.app.goo.gl/…'],
+  ['whatsapp', '💬 WhatsApp', 'Número con código de área, ej. 2644123456'], ['mercadolibre', '🛒 Mercado Libre', 'https://…'] ];
+async function mundoFirma(txt) {
+  const mk = await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', K), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', mk, new TextEncoder().encode(txt)))].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function mundoPedir(cuerpo) {
+  const r = await fetch('mundoleds.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() });
+  if (!r.ok) throw new Error('el servidor dijo ' + r.status); return r.json();
+}
+function mundoLink(k, v) {
+  if (!v) return '';
+  if (k === 'whatsapp') { const n = v.replace(/\D/g, ''); return n ? 'https://wa.me/' + (n.startsWith('54') ? n : '549' + n) : ''; }
+  return /^https?:\/\//i.test(v) ? v : (/^@/.test(v) && k === 'instagram' ? 'https://instagram.com/' + v.slice(1) : /^@/.test(v) && k === 'tiktok' ? 'https://tiktok.com/' + v : /^@/.test(v) && k === 'youtube' ? 'https://youtube.com/' + v : 'https://' + v);
+}
+function mundoPintar(c) {
+  const el = $('mlds'); if (!el) return;
+  const acc = MUNDO_CAMPOS.filter(([k]) => c[k]).map(([k, t]) => `<a class="plat-m" href="${esc(mundoLink(k, c[k]))}" target="_blank" rel="noopener">${t} ↗</a>`).join('');
+  const otros = String(c.otros || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? `<a class="plat-m" href="${esc(m[2])}" target="_blank" rel="noopener">🔗 ${esc(m[1] || m[2].replace(/^https?:\/\//, '').slice(0, 30))} ↗</a>` : ''; }).join('');
+  const vacio = !acc && !otros;
+  el.innerHTML = `<section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
+    ${vacio ? '<p class="vacio" style="margin-top:10px">Todavía no cargaste los enlaces del negocio. Abrí ⚙️ Configuración acá abajo.</p>' : ''}
+    <div class="cuando" style="margin-top:10px">🖥️ El Publicador de videos se abre en la PC: F:\\000 - Publicador de Videos\\dist\\Publicador_MundoLEDs.exe</div></section>
+  <section class="card ancha"><h2>📊 Métricas</h2><p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude conecte los números de cada red (pedíselo en el chat).'}</p></section>
+  <section class="card ancha"><details${vacio ? ' open' : ''}><summary><b>⚙️ Configuración de enlaces</b></summary>
+    <div class="mlds-form">${MUNDO_CAMPOS.map(([k, t, ph]) => `<label>${t}<input data-k="${k}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}
+    <label>🔗 Otros (uno por renglón: nombre y link)<textarea data-k="otros" rows="3" placeholder="Tienda nube https://…">${esc(c.otros || '')}</textarea></label>
+    <button id="mldsGuardar">💾 Guardar</button> <span id="mldsEstado" class="cuando">${c.actualizado ? 'Guardado el ' + fh(c.actualizado) : ''}</span></div></details></section>`;
+  $('mldsGuardar').onclick = async () => {
+    const b = $('mldsGuardar'), d = {}; el.querySelectorAll('[data-k]').forEach(i => d[i.dataset.k] = i.value.trim());
+    b.disabled = true; $('mldsEstado').textContent = 'Guardando…';
+    try { const j = JSON.stringify(d); const r = await mundoPedir({ accion: 'guardar', datos: j, firma: await mundoFirma('mundoleds|' + j) }); MUNDO = { ...d, actualizado: r.actualizado }; mundoPintar(MUNDO); $('mldsEstado').textContent = '✓ Guardado'; }
+    catch (er) { b.disabled = false; $('mldsEstado').textContent = 'No pude guardar: ' + er.message; }
+  };
+}
+let MUNDO = null;
+async function mundoCargar() {
+  if (MUNDO) return mundoPintar(MUNDO);
+  try { MUNDO = await mundoPedir({ accion: 'leer', firma: await mundoFirma('mundoleds|leer') }); mundoPintar(MUNDO); }
+  catch (er) { const el = $('mlds'); if (el) el.innerHTML = `<section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">No pude leer los enlaces: ${esc(er.message)}</p></section>`; }
 }
 async function cargar() {
   if (!BUSCANDO) $('estado').textContent = 'Cargando…';
