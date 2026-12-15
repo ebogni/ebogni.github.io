@@ -1,8 +1,8 @@
 // Guarda la pantalla para abrir rápido; los datos siempre se piden nuevos.
-const C = 'tablero-v13';
+const C = 'tablero-v15';
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icono-192.png'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
-  if (e.request.url.includes('datos.json')) return;
+  if (e.request.method !== 'GET' || e.request.url.includes('datos.json') || e.request.url.includes('sw.js')) return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
 });

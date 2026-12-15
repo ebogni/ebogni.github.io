@@ -632,7 +632,7 @@ function mundoPintar(c) {
   el.innerHTML = `<section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
     ${vacio ? '<p class="vacio" style="margin-top:10px">Todavía no cargaste los enlaces del negocio. Abrí ⚙️ Configuración acá abajo.</p>' : ''}
     <div class="cuando" style="margin-top:10px">🖥️ El Publicador de videos se abre en la PC: F:\\000 - Publicador de Videos\\dist\\Publicador_MundoLEDs.exe</div></section>
-  <section class="card ancha"><h2>📊 Métricas</h2><p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude conecte los números de cada red (pedíselo en el chat).'}</p></section>
+  <section class="card ancha"><h2>📊 Métricas <small>${c.medidas?.fecha ? 'relevadas el ' + fd(c.medidas.fecha) : ''}</small></h2>${(c.medidas?.filas || []).length ? c.medidas.filas.map(f => `<div class="fila"><span class="n">${esc(f.n)}</span><span class="v"><b>${esc(f.v)}</b>${f.s ? ` <small>${esc(f.s)}</small>` : ''}</span></div>`).join('') : `<p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude releve los números.'}</p>`}${(c.medidas?.notas || []).length ? `<h3>👀 Para mejorar</h3>${c.medidas.notas.map(n => `<div class="fila"><span class="n">${esc(n)}</span></div>`).join('')}` : ''}</section>
   <section class="card ancha"><details${vacio ? ' open' : ''}><summary><b>⚙️ Configuración de enlaces</b></summary>
     <div class="mlds-form">${MUNDO_CAMPOS.map(([k, t, ph]) => `<label>${t}<input data-k="${k}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}
     <label>🔗 Otros (uno por renglón: nombre y link)<textarea data-k="otros" rows="3" placeholder="Tienda nube https://…">${esc(c.otros || '')}</textarea></label>
@@ -647,6 +647,7 @@ function mundoPintar(c) {
 let MUNDO = null;
 async function mundoCargar() {
   if (MUNDO) return mundoPintar(MUNDO);
+  if (!K) return setTimeout(mundoCargar, 700); // la llave todavía no está lista: reintenta
   try { MUNDO = await mundoPedir({ accion: 'leer', firma: await mundoFirma('mundoleds|leer') }); mundoPintar(MUNDO); }
   catch (er) { const el = $('mlds'); if (el) el.innerHTML = `<section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">No pude leer los enlaces: ${esc(er.message)}</p></section>`; }
 }
@@ -854,6 +855,14 @@ setInterval(() => { if (K && !document.hidden) cargar(); }, (EN_SERVIDOR ? 1 : 5
   if (g) { const k = await crypto.subtle.importKey('raw', deb64(g), 'AES-GCM', true, ['decrypt']); if (!(await entrar(k))) LS.del('tablero-k'); }
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Si se subió una versión nueva del tablero (cambia sw.js), se recarga sola al volver a la pestaña o cada 5 minutos: no hace falta recargar a mano.
+let VERSION_TAB = null;
+async function verVersion() {
+  try { const v = ((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/tablero-v\d+/) || [])[0]; if (!v) return;
+    if (VERSION_TAB && v !== VERSION_TAB && !document.querySelector('input:focus,textarea:focus')) location.reload(); VERSION_TAB = v; } catch (e) {}
+}
+verVersion(); setInterval(verVersion, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verVersion(); });
 
 // Marca este navegador como de Emanuel (así sus visitas al tablero del cliente no se cuentan) y trae las visitas del cliente
 try { localStorage.setItem('vz_yo', '1'); } catch (e) {}
