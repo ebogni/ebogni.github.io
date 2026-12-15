@@ -135,6 +135,8 @@ details summary{cursor:pointer;color:var(--azul);font-size:.88em;margin:10px 0 4
 <main>
   <section id="login">
     <h1>📊 Tablero VikingZone</h1>
+    <div id="gLogin" style="display:flex;justify-content:center;margin:6px 0 14px;min-height:44px"></div>
+    <p class="estado" style="text-align:center;margin:0 0 10px">o con la clave</p>
     <form id="fLogin"><input type="text" name="username" value="tablero" autocomplete="username" hidden><input id="clave" name="password" type="password" autocomplete="current-password" placeholder="Clave del tablero" required>
     <button>Entrar</button><label class="rec"><input type="checkbox" id="recordar" checked> Recordar en este dispositivo</label></form>
     <p id="msgLogin" class="estado"></p>
@@ -687,6 +689,23 @@ $('fLogin').onsubmit = async e => {
   else $('msgLogin').textContent = 'Clave incorrecta (o todavía no hay datos).';
 };
 $('btnAct').onclick = cargar;
+// Entrar con Google (15/12/2026): Google dice quién sos; si es una cuenta de Emanuel, login-google.php devuelve la llave.
+const G_CLIENTE = '342137547523-hfanug96mvpkiccharjlka3ua55s0cbl.apps.googleusercontent.com';
+async function conGoogle(resp) {
+  $('msgLogin').textContent = 'Entrando con Google…';
+  try {
+    const r = await fetch('login-google.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'credential=' + encodeURIComponent(resp.credential) });
+    const j = await r.json(); if (!j.llave) throw new Error(j.error || 'no se pudo');
+    const k = await crypto.subtle.importKey('raw', deb64(j.llave), 'AES-GCM', true, ['decrypt']);
+    if (await entrar(k)) { LS.set('tablero-k', j.llave); $('msgLogin').textContent = ''; } else throw new Error('la llave no abrió los datos');
+  } catch (er) { $('msgLogin').textContent = 'No pude entrar con Google: ' + er.message; }
+}
+(function botonGoogle() {
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = () => { try { google.accounts.id.initialize({ client_id: G_CLIENTE, callback: conGoogle, auto_select: true, cancel_on_tap_outside: false });
+    google.accounts.id.renderButton($('gLogin'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'es' }); } catch (e) {} };
+  document.head.appendChild(s);
+})();
 // Un solo login: los accesos con class="pase" abren la página ya logueada (pase firmado con la llave del tablero → pase.php).
 document.addEventListener('click', async e => {
   const a = e.target.closest('a.pase'); if (!a || !K) return;
