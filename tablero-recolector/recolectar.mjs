@@ -545,11 +545,38 @@ let previo = null; try { previo = await descifrar(K, JSON.parse(fs.readFileSync(
 // Permiso de Google renovado desde GitHub (trabajo "Tablero: renovar permiso de Google"): reemplaza a ADMOB_REFRESH_TOKEN.
 try { const pg = await descifrar(K, JSON.parse(fs.readFileSync(DIR + 'permiso-google.json', 'utf8'))); if (pg.refresh) E.ADMOB_REFRESH_TOKEN = pg.refresh; } catch (e) { }
 const secciones = [], errores = [];
+// 🏪 MundoLEDs (14/12/2026): números del negocio con los enlaces que Emanuel carga en el tablero (mundoleds.json, lo guarda mundoleds.php).
+// Por ahora YouTube (llave pública). Instagram/Facebook y la web se suman cuando haya permiso.
+async function mundoleds() {
+  let c = {}; try { c = JSON.parse(fs.readFileSync(DIR + 'mundoleds.json', 'utf8')); } catch (e) { }
+  const items = [];
+  const yt = String(c.youtube || '').trim();
+  if (yt && E.YOUTUBE_KEY) {
+    const h = (yt.match(/@([\w.\-]+)/) || [])[1], id = (yt.match(/channel\/(UC[\w-]{20,})/) || [])[1];
+    const q = id ? `id=${id}` : h ? `forHandle=${encodeURIComponent('@' + h)}` : '';
+    if (q) {
+      const j = await (await fetch(`https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&${q}&key=${E.YOUTUBE_KEY}`)).json();
+      const ch = (j.items || [])[0];
+      if (!ch) throw new Error('YouTube: no encontré el canal ' + yt + ' ' + JSON.stringify(j.error || '').slice(0, 120));
+      const st = ch.statistics;
+      items.push({ nombre: 'YouTube · suscriptores', valor: fmt(st.subscriberCount), unidad: 'suscriptores', num: +st.subscriberCount, red: 'youtube', link: 'https://www.youtube.com/channel/' + ch.id });
+      items.push({ nombre: 'YouTube · vistas totales', valor: fmt(st.viewCount), unidad: 'vistas', num: +st.viewCount, red: 'youtube', detalle: fmt(st.videoCount) + ' videos' });
+      const pl = await (await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=5&playlistId=UU${ch.id.slice(2)}&key=${E.YOUTUBE_KEY}`)).json();
+      const vids = (pl.items || []).map(x => x.contentDetails.videoId).join(',');
+      if (vids) {
+        const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,snippet&id=${vids}&key=${E.YOUTUBE_KEY}`)).json();
+        for (const x of v.items || []) items.push({ nombre: '· ' + x.snippet.title, valor: fmt(x.statistics.viewCount), unidad: 'vistas', detalle: new Date(x.snippet.publishedAt).toLocaleDateString('es-AR'), sub: true, red: 'youtube', link: 'https://youtu.be/' + x.id });
+      }
+    }
+  }
+  return { id: 'mundoleds', titulo: 'MundoLEDs', icono: '🏪', items, cuando: { hasta: 'instante' } };
+}
+
 const HIST = (previo && previo.historial) || {};
 const CRUDOS = { ...((previo && previo.clicsCrudos) || {}) };
 // Refrescar UNA tarjeta (botón ↻ del tablero): FUENTE=<id>. Las demás quedan con su dato anterior tal cual.
 const FUENTE = (E.FUENTE || '').trim().replace(/^todo$/, ''); // "todo" (lo deja subir-fuentes) = juntar todo de nuevo
-const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas' };
+const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas', MundoLEDs: 'mundoleds' };
 const corre = id => !FUENTE || FUENTE === id || (FUENTE === 'conversion' && (id === 'play' || id === 'clics')) || (FUENTE === 'rentabilidad' && (id === 'play' || id === 'admob'));
 if (FUENTE && previo) { // arranco desde lo anterior para no perder la plata ni las apps
   for (const a of previo.apps || []) Object.assign(app(a.nombre), a, { nombre: canon(a.nombre) });
@@ -561,7 +588,7 @@ const CULTS_CADA = 2 * 3600e3, CULTS_ESPERA_ERROR = 3 * 3600e3;
 let cultsProximo = (previo && previo.cultsProximo) || 0;
 const cultsPCnuevo = () => { try { return fs.statSync(DIR + 'cults-pc.json').mtimeMs > ((previo && previo.cultsPCvisto) || 0); } catch (e) { return false; } };
 let cultsPCvisto = (previo && previo.cultsPCvisto) || 0; try { cultsPCvisto = Math.max(cultsPCvisto, fs.statSync(DIR + 'cults-pc.json').mtimeMs); } catch (e) { }
-for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias]]) {
+for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds]]) {
   if (!corre(IDS[n])) { const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) { secciones.push(p); continue; } }
   if (n === 'Cults3D' && FUENTE !== 'cults' && Date.now() < cultsProximo && !cultsPCnuevo()) { const p = previo && previo.secciones.find(s => s.id === 'cults'); if (p) { secciones.push(p); continue; } }
   const t0 = Date.now();
