@@ -651,6 +651,17 @@ const INGRESOS = { mesUSD: sumar('mesUSD'), cobrarUSD: sumar('cobrarUSD'), fuent
 (hist['total|ingresos'] ||= {})[dia] = INGRESOS.mesUSD;
 // Gestor de publicaciones (PC): deja publicaciones-pc.json en esta carpeta privada (PC\gestor\subir-estado.ps1). Va cifrado con el resto.
 let PUBLI = null; try { PUBLI = JSON.parse(fs.readFileSync(DIR + 'publicaciones-pc.json', 'utf8')); } catch (e) { }
+// Vistas de YouTube de cada publicación (16/12/2026): las de Facebook las trae la PC (gestor.py, campo fb_vistas).
+if (PUBLI?.publicaciones?.length && E.YOUTUBE_KEY) {
+  try {
+    const ids = [...new Set(PUBLI.publicaciones.map(x => x.yt_id).filter(Boolean))];
+    for (let i = 0; i < ids.length; i += 50) {
+      const j = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${ids.slice(i, i + 50).join(',')}&key=${E.YOUTUBE_KEY}`)).json();
+      const st = Object.fromEntries((j.items || []).map(v => [v.id, v.statistics]));
+      for (const x of PUBLI.publicaciones) if (st[x.yt_id]) { x.yt_vistas = +st[x.yt_id].viewCount || 0; x.yt_likes = +st[x.yt_id].likeCount || 0; }
+    }
+  } catch (e) { console.log('Vistas de YouTube: ' + e.message); }
+}
 if (PUBLI?.salud && PUBLI.salud.ok === false) for (const p of PUBLI.salud.problemas || []) avisos.push('Publicaciones: ' + p.que + ' → ' + p.arreglo);
 { const jp = (previo?.apps || []).find(x => x.juego)?.juego; if (jp?.versiones && !Object.values(APPS).some(a => a.juego)) app('Carrera en Miniatura').juego = jp; } // si esta vuelta no leyó los contadores
 const datos = { v: 2, publicaciones: PUBLI, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, apps: Object.values(APPS).sort((a, b) => (b.ganMes || 0) - (a.ganMes || 0) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
