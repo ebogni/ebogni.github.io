@@ -512,32 +512,27 @@ function pintar(D) {
   }
   // ---------- PUBLICACIONES (gestor de publicaciones de la PC) ----------
   else if (VISTA === 'publicaciones') {
-    const PB = D.publicaciones;
-    // 📣 Todas las apps juntas para armar una publicación (o el video) a mano (16/12/2026).
-    const ultPub = {}; for (const x of (PB?.publicaciones || [])) if (!ultPub[x.app] || x.fecha > ultPub[x.app]) ultPub[x.app] = x.fecha;
-    h += `<section class="card ancha" style="margin-bottom:14px"><h2>📣 Publicar una app ahora <small>arma el video y lo publica · tu PC tiene que estar prendida</small></h2>${A.map(a => {
-      const u = a.promo && ultPub[a.promo];
-      return `<div class="fila"><span class="n">${esc(ICONO_APP[a.promo] || ICONO_APP[a.clave] || '📱')} ${esc(a.nombre)}<br><small>${u ? 'última: ' + fd(u) : (a.promo ? 'todavía no salió' : 'falta sumarla a la promoción')}</small></span><span class="v">${a.promo ? `<button class="promo" data-app="${esc(a.promo)}" data-n="${esc(a.nombre)}">📣 Armar publicación</button>` : '<button disabled>📣 Todavía no</button>'}</span></div>`; }).join('')}</section>`;
-    if (!PB) h += '<p class="vacio">Todavía no hay datos del gestor de publicaciones. Aparecen después de su primera corrida (todos los días a las 10:00).</p>';
-    else {
-      const L = PB.publicaciones || [], sal = PB.salud || {}, hace30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-      const ult30 = L.filter(x => x.fecha.slice(0, 10) >= hace30), conRes = ult30.filter(x => x.resultado), completas = conRes.filter(x => !/no/.test(x.resultado)).length;
-      const pr = new Date(PB.proxima);
-      h += `<div class="kpis">${grande('🩺 Estado', sal.ok === false ? '⚠️ Revisar' : '✓ Todo bien', sal.ig_cuota ? 'Instagram hoy ' + sal.ig_cuota : 'revisado ' + fh(PB.actualizado), sal.ok === false ? 'var(--baja)' : 'var(--sube)')}${grande('📣 Publicadas', num(ult30.length), 'en los últimos 30 días')}${grande('✅ Completas', conRes.length ? Math.round(completas / conRes.length * 100) + '%' : '—', 'salieron en las 3 redes')}${grande('⏰ Próxima', pr.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' }) + ' ' + pr.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }), 'la elige sola')}</div>`;
-      let g = '';
-      if (sal.problemas?.length || sal.avisos?.length) g += `<section class="card ancha" data-k="p-salud"><h2>🔧 Para arreglar</h2>${(sal.problemas || []).map(p => `<div class="aviso rojo">⚠️ <span><b>${esc(p.que)}</b><br>👉 ${esc(p.arreglo)}</span></div>`).join('')}${(sal.avisos || []).map(a => `<div class="aviso amarillo">ℹ️ <span>${esc(a)}</span></div>`).join('')}</section>`;
-      const red = (ok, n) => ok === undefined ? '' : `<span class="chip ${ok ? 'bien' : 'alerta'}">${ok ? '✓' : '✗'} ${n}</span>`;
-      g += `<section class="card ancha" data-k="p-lista"><h2>🗓️ Qué se publicó <small>lo más nuevo arriba</small></h2>${L.slice().reverse().slice(0, 20).map(x => `<div class="fila ${x.resultado && /no/.test(x.resultado) ? 'alerta' : ''}"><span class="n">${ICONO_APP[x.app] || '📱'} <b>${esc(NOMBRE_APP[x.app] || x.app)}</b></span><span class="v"><small>${esc(fd(x.fecha.slice(0, 10)).slice(0, 5))}${x.fecha.length > 10 ? ' ' + esc(x.fecha.slice(11, 16)) : ''}</small></span>${x.fb !== undefined ? `<span class="x" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${red(x.fb, 'Facebook')}${red(x.ig, 'Instagram')}${red(x.tg, 'Telegram')}${x.yt !== undefined ? red(x.yt, 'YouTube') : ''}${x.fb_id ? `<a href="https://www.facebook.com/${esc(x.fb_id)}" target="_blank" rel="noopener">ver en Facebook ↗</a>` : ''}${x.yt_id ? `<a href="https://youtube.com/shorts/${esc(x.yt_id)}" target="_blank" rel="noopener">ver en YouTube ↗</a>` : ''}</span>` : ''}${x.motivo ? `<span class="x"><span>${x.ia ? '🧠 ' : ''}${esc(x.motivo)}</span></span>` : ''}</div>`).join('') || '<p class="vacio">Nada todavía.</p>'}</section>`;
-      const cnt = {}; for (const x of ult30) cnt[x.app] = (cnt[x.app] || 0) + 1;
-      g += `<section class="card" data-k="p-apps"><h2>📊 Cuántas veces salió cada app <small>últimos 30 días</small></h2>${hbarras(Object.keys(NOMBRE_APP).map(k => ({ n: (ICONO_APP[k] || '') + ' ' + NOMBRE_APP[k], v: cnt[k] || 0, t: String(cnt[k] || 0) })))}</section>`;
-      const UE = PB.ultimaEleccion;
-      if (UE?.puntajes) g += `<section class="card" data-k="p-puntos"><h2>🧠 Cómo eligió la última vez <small>puntaje de cada app</small></h2>${hbarras(Object.entries(UE.puntajes).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ n: (ICONO_APP[k] || '') + ' ' + (NOMBRE_APP[k] || k), v: Math.max(0, v), t: String(v) })))}${UE.motivo ? `<div class="ahora">${UE.ia ? '🧠 ' : ''}${esc(UE.motivo)}</div>` : ''}</section>`;
-      const pros = (PB.prospectos || []).slice().reverse();
-      if (pros.length) g += `<section class="card" data-k="p-pros"><h2>🎯 Prospectos enviados a tu Telegram <small>los mandás vos</small></h2>${pros.slice(0, 15).map(x => `<div class="fila sub"><span class="n">${x.tipo === 'registrada' ? '⭐' : '🔎'} ${esc(x.nombre)} <small>${esc(NOMBRE_APP[x.app] || x.app)}</small></span><span class="v"><small>${esc(fd(x.fecha))}</small></span></div>`).join('')}</section>`;
-      const OB = PB.objetivos || {};
-      if (Object.keys(OB).length) g += `<section class="card" data-k="p-obj"><h2>🎯 Objetivos que tiene en cuenta</h2>${Object.entries(OB).map(([k, o]) => `<div class="fila"><span class="n">${ICONO_APP[k] || '📱'} ${esc(NOMBRE_APP[k] || k)}</span><span class="v">+${esc(o.peso)}</span><span class="x"><span>${esc(o.motivo || '')}</span></span></div>`).join('')}</section>`;
-      h += `<div class="grilla">${g}</div>`;
-    }
+    // 📣 Todo en una sola tarjeta (16/12/2026, pedido de Emanuel): estado arriba, una fila por app con su botón, y lo demás desplegable.
+    const PB = D.publicaciones || {}, L = PB.publicaciones || [], sal = PB.salud || {}, UE = PB.ultimaEleccion || {}, OB = PB.objetivos || {};
+    const hace30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), ult30 = L.filter(x => x.fecha.slice(0, 10) >= hace30);
+    const conRes = ult30.filter(x => x.resultado), completas = conRes.filter(x => !/no/.test(x.resultado)).length;
+    const cnt = {}, ult = {}; for (const x of ult30) cnt[x.app] = (cnt[x.app] || 0) + 1; for (const x of L) if (!ult[x.app] || x.fecha > ult[x.app].fecha) ult[x.app] = x;
+    const red = (ok, n) => ok === undefined ? '' : `<span class="chip ${ok ? 'bien' : 'alerta'}">${ok ? '✓' : '✗'} ${n}</span>`;
+    const redes = x => `${red(x.fb, 'FB')}${red(x.ig, 'IG')}${red(x.tg, 'TG')}${x.yt !== undefined ? red(x.yt, 'YT') : ''}${x.fb_id ? ` <a href="https://www.facebook.com/${esc(x.fb_id)}" target="_blank" rel="noopener">FB ↗</a>` : ''}${x.yt_id ? ` <a href="https://youtube.com/shorts/${esc(x.yt_id)}" target="_blank" rel="noopener">YT ↗</a>` : ''}`;
+    const pr = PB.proxima ? new Date(PB.proxima) : null;
+    let c = `<h2>📣 Publicaciones <small>${sal.ok === false ? '⚠️ revisar' : '✓ todo bien'} · ${num(ult30.length)} en 30 días · ${conRes.length ? Math.round(completas / conRes.length * 100) + '% completas' : '—'}${pr ? ' · próxima ' + pr.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' }) + ' ' + pr.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}</small></h2>`;
+    c += (sal.problemas || []).map(p => `<div class="aviso rojo">⚠️ <span><b>${esc(p.que)}</b><br>👉 ${esc(p.arreglo)}</span></div>`).join('') + (sal.avisos || []).map(x => `<div class="aviso amarillo">ℹ️ <span>${esc(x)}</span></div>`).join('');
+    if (UE.motivo) c += `<div class="ahora">${UE.ia ? '🧠 ' : ''}Última elección: ${esc(UE.motivo)}</div>`;
+    c += A.map(a => {
+      const k = a.promo, u = k && ult[k], pts = k && UE.puntajes ? UE.puntajes[k] : undefined, ob = k && OB[k];
+      const info = [k ? `${cnt[k] || 0} en 30 días` : 'falta sumarla a la promoción', u ? `última ${fd(u.fecha.slice(0, 10)).slice(0, 5)}` : (k ? 'todavía no salió' : ''), pts !== undefined ? `puntaje ${pts}` : '', ob ? `objetivo +${ob.peso}` : ''].filter(Boolean).join(' · ');
+      return `<div class="fila"><span class="n">${esc(ICONO_APP[k] || ICONO_APP[a.clave] || '📱')} <b>${esc(a.nombre)}</b><br><small>${esc(info)}</small>${u ? `<br><small style="display:inline-flex;gap:4px;flex-wrap:wrap">${redes(u)}</small>` : ''}</span><span class="v">${k ? `<button class="promo" data-app="${esc(k)}" data-n="${esc(a.nombre)}">📣 Armar publicación</button>` : '<button disabled>📣 Todavía no</button>'}</span></div>`;
+    }).join('');
+    if (L.length) c += `<details style="margin-top:10px"><summary><b>🗓️ Últimas publicaciones</b></summary>${L.slice().reverse().slice(0, 20).map(x => `<div class="fila sub ${x.resultado && /no/.test(x.resultado) ? 'alerta' : ''}"><span class="n">${ICONO_APP[x.app] || '📱'} ${esc(NOMBRE_APP[x.app] || x.app)} <small>${esc(fd(x.fecha.slice(0, 10)).slice(0, 5))}${x.fecha.length > 10 ? ' ' + esc(x.fecha.slice(11, 16)) : ''}</small>${x.motivo ? `<br><small>${x.ia ? '🧠 ' : ''}${esc(x.motivo)}</small>` : ''}</span><span class="v"><small style="display:inline-flex;gap:4px;flex-wrap:wrap">${x.fb !== undefined ? redes(x) : ''}</small></span></div>`).join('')}</details>`;
+    const pros = (PB.prospectos || []).slice().reverse();
+    if (pros.length) c += `<details style="margin-top:6px"><summary><b>🎯 Prospectos enviados a tu Telegram</b> <small>(${pros.length})</small></summary>${pros.slice(0, 15).map(x => `<div class="fila sub"><span class="n">${x.tipo === 'registrada' ? '⭐' : '🔎'} ${esc(x.nombre)} <small>${esc(NOMBRE_APP[x.app] || x.app)}</small></span><span class="v"><small>${esc(fd(x.fecha))}</small></span></div>`).join('')}</details>`;
+    if (!D.publicaciones) c += '<p class="vacio">El gestor todavía no mandó datos (corre todos los días a las 10:00).</p>';
+    h += `<section class="card ancha">${c}</section>`;
   }
   // ---------- TODAS LAS APPS ----------
   else if (VISTA === 'apps') {
