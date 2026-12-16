@@ -572,11 +572,24 @@ async function mundoleds() {
   return { id: 'mundoleds', titulo: 'MundoLEDs', icono: '🏪', items, cuando: { hasta: 'instante' } };
 }
 
+// ⭐ Estrellas de las fichas de vikingzone.app (15/12/2026): ~/vz-votos.json lo llena /ficha/votos.php.
+const FICHA_NOMBRE = { truco: 'Anotador de Truco', buraco: 'Buraco Loco', filakot: 'FilaKot 3D', carrera: 'Carrera en Miniatura', pasaled: 'PasaLED', automatch: 'AutoMatch', profevik: 'Profe Vik', placago: 'PlacaGo', bocon: '¡Bocón!', tatamigo: 'TatamiGo' };
+async function votosFichas() {
+  let d = {}; try { d = JSON.parse(fs.readFileSync((process.env.HOME || '') + '/vz-votos.json', 'utf8')); } catch (e) { }
+  const items = [];
+  for (const [k, nom] of Object.entries(FICHA_NOMBRE)) {
+    const x = d[k] || {}, v = Object.values(x.v || {}), n = v.length, prom = n ? Math.round(v.reduce((a, b) => a + b, 0) / n * 10) / 10 : 0;
+    const o = { n, prom, compartir: x.compartir || 0, play: x.play || 0 };
+    if (n || o.compartir || o.play) { app(nom).votos = o; items.push({ nombre: nom, valor: n ? '★ ' + String(prom).replace('.', ',') : '—', num: n, unidad: n + ' votos', detalle: `${o.compartir} compartieron · ${o.play} fueron a Play` }); }
+  }
+  return { id: 'votos', titulo: 'Estrellas en la web', icono: '⭐', items, cuando: { hasta: 'instante' } };
+}
+
 const HIST = (previo && previo.historial) || {};
 const CRUDOS = { ...((previo && previo.clicsCrudos) || {}) };
 // Refrescar UNA tarjeta (botón ↻ del tablero): FUENTE=<id>. Las demás quedan con su dato anterior tal cual.
 const FUENTE = (E.FUENTE || '').trim().replace(/^todo$/, ''); // "todo" (lo deja subir-fuentes) = juntar todo de nuevo
-const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas', MundoLEDs: 'mundoleds' };
+const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas', MundoLEDs: 'mundoleds', 'Estrellas en la web': 'votos' };
 const corre = id => !FUENTE || FUENTE === id || (FUENTE === 'conversion' && (id === 'play' || id === 'clics')) || (FUENTE === 'rentabilidad' && (id === 'play' || id === 'admob'));
 if (FUENTE && previo) { // arranco desde lo anterior para no perder la plata ni las apps
   for (const a of previo.apps || []) Object.assign(app(a.nombre), a, { nombre: canon(a.nombre) });
@@ -588,7 +601,7 @@ const CULTS_CADA = 2 * 3600e3, CULTS_ESPERA_ERROR = 3 * 3600e3;
 let cultsProximo = (previo && previo.cultsProximo) || 0;
 const cultsPCnuevo = () => { try { return fs.statSync(DIR + 'cults-pc.json').mtimeMs > ((previo && previo.cultsPCvisto) || 0); } catch (e) { return false; } };
 let cultsPCvisto = (previo && previo.cultsPCvisto) || 0; try { cultsPCvisto = Math.max(cultsPCvisto, fs.statSync(DIR + 'cults-pc.json').mtimeMs); } catch (e) { }
-for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds]]) {
+for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds], ['Estrellas en la web', votosFichas]]) {
   if (!corre(IDS[n])) { const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) { secciones.push(p); continue; } }
   if (n === 'Cults3D' && FUENTE !== 'cults' && Date.now() < cultsProximo && !cultsPCnuevo()) { const p = previo && previo.secciones.find(s => s.id === 'cults'); if (p) { secciones.push(p); continue; } }
   const t0 = Date.now();
