@@ -513,6 +513,11 @@ function pintar(D) {
   // ---------- PUBLICACIONES (gestor de publicaciones de la PC) ----------
   else if (VISTA === 'publicaciones') {
     const PB = D.publicaciones;
+    // 📣 Todas las apps juntas para armar una publicación (o el video) a mano (16/12/2026).
+    const ultPub = {}; for (const x of (PB?.publicaciones || [])) if (!ultPub[x.app] || x.fecha > ultPub[x.app]) ultPub[x.app] = x.fecha;
+    h += `<section class="card ancha" style="margin-bottom:14px"><h2>📣 Publicar una app ahora <small>arma el video y lo publica · tu PC tiene que estar prendida</small></h2>${A.map(a => {
+      const u = a.promo && ultPub[a.promo];
+      return `<div class="fila"><span class="n">${esc(ICONO_APP[a.promo] || ICONO_APP[a.clave] || '📱')} ${esc(a.nombre)}<br><small>${u ? 'última: ' + fd(u) : (a.promo ? 'todavía no salió' : 'falta sumarla a la promoción')}</small></span><span class="v">${a.promo ? `<button class="promo" data-app="${esc(a.promo)}" data-n="${esc(a.nombre)}">📣 Armar publicación</button>` : '<button disabled>📣 Todavía no</button>'}</span></div>`; }).join('')}</section>`;
     if (!PB) h += '<p class="vacio">Todavía no hay datos del gestor de publicaciones. Aparecen después de su primera corrida (todos los días a las 10:00).</p>';
     else {
       const L = PB.publicaciones || [], sal = PB.salud || {}, hace30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
