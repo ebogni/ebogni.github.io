@@ -773,6 +773,7 @@ document.addEventListener('click', e => { const b = e.target.closest('.rf'); if 
 // 📣 Armar publicación: larga la Promoción (repo apps-android) para esa app y sigue el pedido hasta que el clip sale para Telegram.
 // ⚙️ Configuración: claves para la PC. Se cifran con la llave pública de la PC (RSA-OAEP) y se firman con la llave del tablero.
 const CLAVES_PC = [
+  ['CLAUDE_AUTO_TOKEN', 'Claude en el auto · Token del bot de Telegram', 'En Telegram: @BotFather → /mybots → el bot de Claude en el auto → API Token. Es otro bot, no el de la promoción'],
   ['TELEGRAM_TOKEN', 'Token del bot de Telegram', 'En Telegram: @BotFather → /mybots → tu bot → API Token'],
   ['TELEGRAM_CHAT_ID', 'Número de chat de Telegram', 'El chat donde te llegan los videos de la promoción'],
   ['META_APP_SECRET', 'Secreto de la app de Meta', 'developers.facebook.com → VikingZone Publicador → Configuración → Básica → Clave secreta'],
