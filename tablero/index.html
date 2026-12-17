@@ -516,7 +516,7 @@ function pintar(D) {
     const PB = D.publicaciones || {}, L = PB.publicaciones || [], sal = PB.salud || {}, UE = PB.ultimaEleccion || {}, OB = PB.objetivos || {};
     const hace30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), ult30 = L.filter(x => x.fecha.slice(0, 10) >= hace30);
     const conRes = ult30.filter(x => x.resultado), completas = conRes.filter(x => !/no/.test(x.resultado)).length;
-    const cnt = {}, ult = {}; for (const x of ult30) cnt[x.app] = (cnt[x.app] || 0) + 1; for (const x of L) if (!ult[x.app] || x.fecha > ult[x.app].fecha) ult[x.app] = x;
+    const cnt = {}, ult = {}; for (const x of ult30) cnt[x.app] = (cnt[x.app] || 0) + 1; for (const x of L) { const y = ult[x.app]; if (!y || (!!x.resultado > !!y.resultado) || (!!x.resultado === !!y.resultado && x.fecha > y.fecha)) ult[x.app] = x; }  // la última REAL (con redes) gana a las anotaciones viejas sin datos
     const red = (ok, n) => ok === undefined ? '' : `<span class="chip ${ok ? 'bien' : 'alerta'}">${ok ? '✓' : '✗'} ${n}</span>`;
     const redes = x => `${red(x.fb, 'FB')}${red(x.ig, 'IG')}${red(x.tg, 'TG')}${x.yt !== undefined ? red(x.yt, 'YT') : ''}${x.fb_id ? ` <a href="https://www.facebook.com/${esc(x.fb_id)}" target="_blank" rel="noopener">FB ↗</a>` : ''}${x.yt_id ? ` <a href="https://youtube.com/shorts/${esc(x.yt_id)}" target="_blank" rel="noopener">YT ↗</a>` : ''}`;
     const pr = PB.proxima ? new Date(PB.proxima) : null;
@@ -527,7 +527,7 @@ function pintar(D) {
     const vis = {}; for (const x of L) if (x.app) vis[x.app] = (vis[x.app] || 0) + (x.yt_vistas || 0) + (x.fb_vistas || 0);
     const vmax = Math.max(1, ...Object.values(vis));
     const AO = A.slice().sort((p, q) => (vis[q.promo] || 0) - (vis[p.promo] || 0) || (cnt[q.promo] || 0) - (cnt[p.promo] || 0));
-    c += `<div class="cuando" style="margin:6px 0 2px">👁️ Ordenadas por vistas de sus videos (YouTube + Facebook)</div>`;
+    c += `<div class="cuando" style="margin:6px 0 2px">👁️ Ordenadas por vistas de sus videos (YouTube; Facebook e Instagram cuando la llave de Meta tenga permiso de estadísticas)</div>`;
     c += AO.map(a => {
       const k = a.promo, u = k && ult[k], pts = k && UE.puntajes ? UE.puntajes[k] : undefined, ob = k && OB[k], v = vis[k] || 0;
       const barra = `<div style="display:flex;align-items:center;gap:8px;margin-top:5px"><div style="flex:1;height:10px;border-radius:6px;background:#ffffff14;overflow:hidden"><div style="height:100%;width:${Math.max(v ? 3 : 0, Math.round(v / vmax * 100))}%;border-radius:6px;background:linear-gradient(90deg,var(--oro),#ff8a3d)"></div></div><b style="min-width:62px;text-align:right">👁️ ${num(v)}</b></div>`;
