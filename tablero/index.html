@@ -96,6 +96,7 @@ body.moviendo{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .ayuda{color:var(--mu);font-size:.75em;margin:0 0 8px}.bloque:has(>.portales:empty),.bloque:has(>.ingresos[hidden]){display:none}
 @media (max-width:560px){header{flex-wrap:wrap}.rango{order:3;width:100%;justify-content:space-between}.rango button{flex:1}}
 .vista{margin-left:auto;background:none;border:1px solid var(--bd);color:var(--mu);border-radius:8px;padding:1px 7px;font:inherit;font-size:.85em;cursor:pointer}.vista:hover{color:var(--tx)}.vista+.rf{margin-left:6px}.card h2 small+.vista{margin-left:6px}
+.leyenda .ley{background:none;border:0;padding:2px 0;color:inherit;font:inherit;cursor:pointer;text-align:left}.lineas.solo .ley:not(.on){opacity:.4}.lineas.solo .ley.on{color:var(--tx);font-weight:700}.lineas polyline{transition:opacity .2s}.lineas.solo polyline:not(.on){opacity:.08}.lineas.solo polyline.on{stroke-width:4}.ley-info{font-size:.88em;color:var(--tx);margin:4px 0 2px}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82em;color:var(--mu);margin-top:4px}.leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:6px 0}.hb .hn{font-weight:600;overflow-wrap:anywhere}.hb .hv{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.hb .hp{grid-column:1/-1;height:9px;background:var(--card2);border-radius:99px;overflow:hidden}.hb .hp i{display:block;height:100%;background:linear-gradient(90deg,var(--azul),#9fc4ff);border-radius:99px}
 .tabla{max-height:340px;overflow:auto}.tabla table{width:100%;border-collapse:collapse;font-size:.88em;font-variant-numeric:tabular-nums}.tabla th,.tabla td{padding:5px 8px;border-top:1px solid var(--bd);text-align:right}.tabla th:first-child,.tabla td:first-child{text-align:left}.tabla th{color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--card)}
@@ -236,7 +237,7 @@ function barras(serie) {
   return g + '</svg>';
 }
 // Gráfico de líneas (una por app) con leyenda.
-const COLORES = ['#ffc53d', '#6ea8ff', '#3ecf7a', '#ff6257', '#c78bff', '#4dd4e0'];
+const COLORES = ['#ffc53d', '#6ea8ff', '#3ecf7a', '#ff6257', '#c78bff', '#4dd4e0', '#ff9f1c', '#f472b6', '#a3e635', '#94a3b8', '#2dd4bf', '#e879f9', '#fde047', '#fb7185', '#60a5fa', '#c4b5fd'];  // 16 distintos: que no se repita el color entre apps
 function lineas(series, unidad) {
   { // Todas las series arrancan el primer día en que alguna tiene datos (no se dibujan días en cero de antes de que existiera)
     const ks = Object.keys(series).filter(k => series[k] && series[k].length), i0 = Math.min(...ks.map(k => { const i = series[k].findIndex(x => x.n); return i < 0 ? Infinity : i; }));
@@ -250,10 +251,12 @@ function lineas(series, unidad) {
   series[ns[0]].forEach((x, i) => { if (i % 5 === (n - 1) % 5) g += `<text x="${pi + i * paso}" y="${H - 8}" fill="#9299ab" font-size="12" text-anchor="middle">${i === n - 1 ? 'hoy' : x.fecha.slice(8) + '/' + x.fecha.slice(5, 7)}</text>`; });
   ns.forEach((k, j) => {
     const pts = series[k].map((x, i) => `${(pi + i * paso).toFixed(1)},${(6 + alto - x.n / tope * alto).toFixed(1)}`);
-    g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${COLORES[j % 6]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    g += `<polyline data-s="${j}" points="${pts.join(' ')}" fill="none" stroke="${COLORES[j % COLORES.length]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
     series[k].forEach((x, i) => { g += `<circle cx="${pts[i].split(',')[0]}" cy="${pts[i].split(',')[1]}" r="6" fill="transparent"><title>${esc(k)} · ${x.fecha}: ${num(x.n)} ${esc(unidad)}</title></circle>`; });
   });
-  return g + `</svg><div class="leyenda">${ns.map((k, j) => `<span><i style="background:${COLORES[j % 6]}"></i>${esc(k)}</span>`).join('')}</div>`;
+  // Leyenda que se toca: deja sola la línea de esa app (las otras quedan apagadas) y muestra sus números; otro toque, vuelven todas.
+  const info = ns.map(k => { const v = series[k].map(x => x.n), t = v.reduce((a, b) => a + b, 0), p = Math.max(...v), d = series[k][v.indexOf(p)]?.fecha || ''; return `Hoy ${num(v[v.length - 1])} · ayer ${num(v[v.length - 2] || 0)} · ${num(t)} en ${v.length} días · pico ${num(p)}${p ? ' el ' + d.slice(8) + '/' + d.slice(5, 7) : ''}`; });
+  return `<div class="lineas">` + g + `</svg><div class="ley-info" hidden></div><div class="leyenda">${ns.map((k, j) => `<button class="ley" data-s="${j}" data-info="${esc(info[j])}" title="Tocá para ver solo esta"><i style="background:${COLORES[j % COLORES.length]}"></i>${esc(k)}</button>`).join('')}</div></div>`;
 }
 // Barras horizontales para cualquier lista de números.
 const nro = v => { if (typeof v === 'number') return v; if (/^\s*\d{1,4}[-\/]\d{1,2}[-\/]\d/.test(String(v ?? ''))) return null; const t = String(v ?? '').replace(/[^\d.,-]/g, ''); if (!t) return null; const x = parseFloat(t.replace(/\./g, '').replace(',', '.')); return isNaN(x) ? null : x; };
@@ -770,6 +773,13 @@ async function refrescar(fuente, boton, solo) {
   document.querySelectorAll('.rf.gira').forEach(b => b.classList.remove('gira'));
 }
 document.addEventListener('click', e => { const b = e.target.closest('.rf'); if (b) refrescar(b.dataset.f, b); });
+document.addEventListener('click', e => { // leyenda de los gráficos de líneas: tocar una app la deja sola
+  const b = e.target.closest('.lineas .ley'); if (!b) return; const c = b.closest('.lineas'), on = b.classList.contains('on');
+  c.querySelectorAll('.on').forEach(x => x.classList.remove('on')); const inf = c.querySelector('.ley-info');
+  if (on) { c.classList.remove('solo'); inf.hidden = true; return; }
+  c.classList.add('solo'); b.classList.add('on'); c.querySelector(`polyline[data-s="${b.dataset.s}"]`)?.classList.add('on');
+  inf.hidden = false; inf.textContent = b.textContent + ': ' + b.dataset.info;
+});
 // 📣 Armar publicación: larga la Promoción (repo apps-android) para esa app y sigue el pedido hasta que el clip sale para Telegram.
 // ⚙️ Configuración: claves para la PC. Se cifran con la llave pública de la PC (RSA-OAEP) y se firman con la llave del tablero.
 const CLAVES_PC = [
