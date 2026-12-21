@@ -207,31 +207,16 @@ async function adsense() {
   } catch (e) { console.log('AdSense por app: ' + e.message); }
   return seccionRed(id, armarRed(id, filas.map(x => ({ fecha: x.DATE, gan: +x.ESTIMATED_EARNINGS || 0, imp: +x.IMPRESSIONS || 0 })), extra));
 }
-// Playgama Ad no tiene API común: los informes salen de su servidor MCP (https://ads.playgama.com/mcp) con el permiso de la cuenta vikingzone3d.
-async function mcpPlaygama() {
-  const id = 'playgamaad', pm = permisoDe(id); if (!pm?.refresh && !pm?.acceso) return null;
-  if (!pm.acceso || (pm.vence || 0) < Date.now() + 60e3) {
-    const r = await fetch('https://ads.playgama.com/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: pm.refresh || '', client_id: pm.cliente, resource: 'https://ads.playgama.com/mcp' }) });
-    const j = await r.json().catch(() => ({})); if (!j.access_token) throw new Error('Playgama Ad no renovó el permiso (' + r.status + '): volvé a tocar Conectar en 💰 Ganancias');
-    pm.acceso = j.access_token; pm.vence = Date.now() + (j.expires_in || 3600) * 1000; if (j.refresh_token) pm.refresh = j.refresh_token;
-    fs.writeFileSync(DIR + 'permiso-' + id + '.json', JSON.stringify(pm), { mode: 0o600 });
-  }
-  let sesion = null, n = 0;
-  const pedir = async (method, params, aviso) => {
-    const r = await fetch('https://ads.playgama.com/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + pm.acceso, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18', ...(sesion ? { 'Mcp-Session-Id': sesion } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', ...(aviso ? {} : { id: ++n }), method, params }), signal: AbortSignal.timeout(30e3) });
-    sesion = r.headers.get('mcp-session-id') || sesion; const x = await r.text(); if (!r.ok) throw new Error('Playgama Ad: ' + r.status + ' ' + x.slice(0, 120)); if (aviso) return;
-    const m = /^\s*\{/.test(x) ? JSON.parse(x) : x.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => { try { return JSON.parse(l.slice(5)); } catch (e) { return null; } }).find(y => y && y.id === n);
-    if (!m || m.error) throw new Error('Playgama Ad: ' + (m?.error?.message || 'respuesta vacía').slice(0, 160)); return m.result;
-  };
-  await pedir('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'tablero-vikingzone', version: '1' } }); await pedir('notifications/initialized', {}, true);
-  return pedir;
-}
+// Playgama Ad: su servidor solo acepta programas de una computadora. La PC baja las ganancias una vez por día
+// (04 - Herramientas\Anuncios web\playgama_ad.py, trabajo playgama-ad) y deja playgamaad-pc.json en esta carpeta privada.
 async function playgamaAd() {
-  const id = 'playgamaad', mcp = await mcpPlaygama();
-  if (!mcp) { PUBWEB[id] = baseRed(id); return seccionRed(id, PUBWEB[id]); }
-  // Primera vez: se guarda qué informes ofrece (playgamaad-herramientas.json) para terminar de leerlos.
-  const h = await mcp('tools/list', {}); fs.writeFileSync(DIR + 'playgamaad-herramientas.json', JSON.stringify(h, null, 1), { mode: 0o600 });
-  PUBWEB[id] = { ...baseRed(id), permiso: true, falta: 'Permiso dado ✓. Falta leer el informe de ganancias.' }; return seccionRed(id, PUBWEB[id]);
+  const id = 'playgamaad'; let j = null; try { j = JSON.parse(fs.readFileSync(DIR + 'playgamaad-pc.json', 'utf8').replace(/^\uFEFF/, '')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (!j) { PUBWEB[id] = baseRed(id); return seccionRed(id, PUBWEB[id]); }
+  const dd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) : '—', extra = { nota: `Datos hasta el ${dd(j.hasta)}: Playgama los publica con 1 o 2 días de atraso` };
+  const vieja = (Date.now() - new Date(j.cuando)) / 864e5; if (vieja > 3) { extra.estado = `La PC no trae datos hace ${Math.floor(vieja)} días`; extra.estadoTipo = 'alerta'; }
+  const r = armarRed(id, Object.entries(j.dias || {}).map(([fecha, v]) => ({ fecha, gan: v.gan, imp: v.imp })), extra);
+  if (!extra.estado && !r.saldo) r.estadoTipo = 'espera';
+  const s = seccionRed(id, r); s.cuando = { hasta: j.hasta || 'instante', nota: 'Playgama informa con 1 o 2 días de atraso' }; return s;
 }
 
 async function youtube() {
