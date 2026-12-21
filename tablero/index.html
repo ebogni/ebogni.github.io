@@ -529,7 +529,7 @@ function pintar(D) {
     // Vistas por app (YouTube + Facebook de todas sus publicaciones): ordena de más a menos y dibuja la barra.
     const vis = {}; for (const x of L) if (x.app) vis[x.app] = (vis[x.app] || 0) + (x.yt_vistas || 0) + (x.fb_vistas || 0) + (x.ig_vistas || 0);
     const vmax = Math.max(1, ...Object.values(vis));
-    const AO = A.slice().sort((p, q) => (vis[q.promo] || 0) - (vis[p.promo] || 0) || (cnt[q.promo] || 0) - (cnt[p.promo] || 0));
+    const AO = A.filter(a => !a.promo || !A.some(b => b !== a && b.promo === a.promo && String(b.nombre).length < String(a.nombre).length)).sort((p, q) => (vis[q.promo] || 0) - (vis[p.promo] || 0) || (cnt[q.promo] || 0) - (cnt[p.promo] || 0));
     c += `<div class="cuando" style="margin:6px 0 2px">👁️ Ordenadas por vistas de sus videos (YouTube + Instagram + Facebook)</div>`;
     c += AO.map(a => {
       const k = a.promo, u = k && ult[k], pts = k && UE.puntajes ? UE.puntajes[k] : undefined, ob = k && OB[k], v = vis[k] || 0;
