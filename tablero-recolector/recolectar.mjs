@@ -260,7 +260,10 @@ function armarCults(yo, modelos, ventas, desdePC) {
 // Contador abacus: a veces tarda 30 s en contestar. Se consulta de a 5 a la vez y cada consulta corta a los 8 s
 // (si no contesta, queda el último valor conocido), así una corrida tarda segundos y no 20 minutos.
 const limite = (n => { let activos = 0; const cola = []; const sig = () => { if (activos >= n || !cola.length) return; activos++; const [f, ok, mal] = cola.shift(); f().then(ok, mal).finally(() => { activos--; sig(); }); }; return f => new Promise((ok, mal) => { cola.push([f, ok, mal]); sig(); }); })(5);
-const traer = url => limite(() => fetch(url, { signal: AbortSignal.timeout(8000) }).catch(() => null));
+// Tope por tarjeta (20/12/2026): si abacus anda lento, pasado PASO_HASTA ya no se le pregunta más y se usa el último valor conocido.
+// Antes una vuelta podía pasar los 15 min, se cortaba sin guardar y la siguiente arrancaba de cero (bola de nieve: el tablero quedaba congelado).
+let PASO_HASTA = Infinity;
+const traer = url => Date.now() > PASO_HASTA ? Promise.resolve(null) : limite(() => fetch(url, { signal: AbortSignal.timeout(8000) }).catch(() => null));
 
 // Clics en el link de promoción (jugar.html): llegan al instante, mucho antes que las estadísticas de Google.
 async function clics() {
@@ -269,7 +272,7 @@ async function clics() {
   const espera = ms => new Promise(r => setTimeout(r, ms));
   const leer = async k => { // de a uno y despacito: el servicio acepta 30 consultas cada 10 segundos y a veces falla
     for (let intento = 0; intento < 3; intento++) {
-      if (intento) await espera(1500); const r = await traer(NS + k);
+      if (intento) { if (Date.now() > PASO_HASTA) break; await espera(1500); } const r = await traer(NS + k);
       if (r?.ok) return (CRUDOS[k] = (await r.json().catch(() => ({}))).value || 0);
       if (r?.status === 404 || (r?.status === 500 && intento === 0 && CRUDOS[k] == null)) { // nadie hizo clic todavía: lo creo en 0
         const c = await fetch(NS.replace('/get/', '/create/') + k + '?initializer=0').catch(() => null); if (c?.ok) return (CRUDOS[k] = 0);
@@ -329,7 +332,7 @@ async function viva() {
   let fallas = 0;
   const leer = async k => { // como en clics(): de a uno y despacito; si no existe todavía, es 0
     for (let intento = 0; intento < 2; intento++) {
-      if (intento) await espera(1500); const r = await traer(NS + k);
+      if (intento) { if (Date.now() > PASO_HASTA) break; await espera(1500); } const r = await traer(NS + k);
       if (r?.ok) return (CRUDOS[k] = (await r.json().catch(() => ({}))).value || 0);
       if (r?.status === 404) return 0;
     }
@@ -604,7 +607,7 @@ let cultsPCvisto = (previo && previo.cultsPCvisto) || 0; try { cultsPCvisto = Ma
 for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds], ['Estrellas en la web', votosFichas]]) {
   if (!corre(IDS[n])) { const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) { secciones.push(p); continue; } }
   if (n === 'Cults3D' && FUENTE !== 'cults' && Date.now() < cultsProximo && !cultsPCnuevo()) { const p = previo && previo.secciones.find(s => s.id === 'cults'); if (p) { secciones.push(p); continue; } }
-  const t0 = Date.now();
+  const t0 = Date.now(); PASO_HASTA = (n === 'Clics' || n === 'Estoy viva') ? t0 + 120e3 : Infinity;
   if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_ESPERA_ERROR; // si sale bien se corrige abajo
   try { const sec = await f(); if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_CADA; console.log(`${n}: ${((Date.now() - t0) / 1000).toFixed(1)} s`); sec.buscado = new Date().toISOString(); sec.cuando ||= { hasta: 'instante' }; secciones.push(sec); } catch (e) { errores.push(n + ': ' + e.message); const p = previo && previo.secciones.find(s => s.titulo.includes(n)); if (p) secciones.push({ ...p, viejo: true, error: e.message }); }
 }
