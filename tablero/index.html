@@ -283,7 +283,7 @@ function unirApps(A) {
   const base = n => String(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const out = [];
   for (const a of [...A].sort((x, y) => String(x.nombre).length - String(y.nombre).length)) {
-    const o = out.find(b => { const x = base(a.nombre), y = base(b.nombre); return x === y || x.startsWith(y + ':') || x.startsWith(y + ' '); });
+    const o = out.find(b => base(b.nombre) === base(a.nombre)) || out.find(b => { const x = base(a.nombre), y = base(b.nombre); return x.startsWith(y + ':') || (x.startsWith(y + ' ') && !/\+18/.test(x)); });  // +18 es otra app (20/12)
     if (!o) { out.push({ ...a }); continue; }
     for (const [k, v] of Object.entries(a)) if (k !== 'nombre' && v != null && (o[k] == null || o[k] === 0)) o[k] = v;
   }
@@ -521,7 +521,7 @@ function pintar(D) {
     const conRes = ult30.filter(x => x.resultado), completas = conRes.filter(x => !/no/.test(x.resultado)).length;
     const cnt = {}, ult = {}; for (const x of ult30) cnt[x.app] = (cnt[x.app] || 0) + 1; for (const x of L) { const y = ult[x.app]; if (!y || (!!x.resultado > !!y.resultado) || (!!x.resultado === !!y.resultado && x.fecha > y.fecha)) ult[x.app] = x; }  // la última REAL (con redes) gana a las anotaciones viejas sin datos
     const red = (ok, n) => ok === undefined ? '' : `<span class="chip ${ok ? 'bien' : 'alerta'}">${ok ? '✓' : '✗'} ${n}</span>`;
-    const redes = x => `${red(x.fb, 'FB')}${red(x.ig, 'IG')}${red(x.tg, 'TG')}${x.yt !== undefined ? red(x.yt, 'YT') : ''}${x.fb_id ? ` <a href="https://www.facebook.com/${esc(x.fb_id)}" target="_blank" rel="noopener">FB ↗</a>` : ''}${x.yt_id ? ` <a href="https://youtube.com/shorts/${esc(x.yt_id)}" target="_blank" rel="noopener">YT ↗</a>` : ''}`;
+    const redes = x => `${red(x.fb, 'FB')}${red(x.ig, 'IG')}${red(x.tg, 'TG')}${x.yt !== undefined ? red(x.yt, 'YT') : ''}${x.tk !== undefined ? red(x.tk, 'TikTok') : ''}${x.fb_id ? ` <a href="https://www.facebook.com/${esc(x.fb_id)}" target="_blank" rel="noopener">FB ↗</a>` : ''}${x.yt_id ? ` <a href="https://youtube.com/shorts/${esc(x.yt_id)}" target="_blank" rel="noopener">YT ↗</a>` : ''}`;
     const pr = PB.proxima ? new Date(PB.proxima) : null;
     let c = `<h2>📣 Publicaciones <small>${sal.ok === false ? '⚠️ revisar' : '✓ todo bien'} · ${num(ult30.length)} en 30 días · ${conRes.length ? Math.round(completas / conRes.length * 100) + '% completas' : '—'}${pr ? ' · próxima ' + pr.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric' }) + ' ' + pr.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}</small></h2>`;
     c += (sal.problemas || []).map(p => `<div class="aviso rojo">⚠️ <span><b>${esc(p.que)}</b><br>👉 ${esc(p.arreglo)}</span></div>`).join('') + (sal.avisos || []).map(x => `<div class="aviso amarillo">ℹ️ <span>${esc(x)}</span></div>`).join('');

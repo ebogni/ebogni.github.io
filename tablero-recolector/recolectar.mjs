@@ -85,7 +85,7 @@ let TOKG = null; // token de Google para leer los informes de Play
 const APPS = {}; // Todo lo de cada app junto: descargas, instalaciones, puntaje y plata.
 // Un solo nombre por app: AdMob usa el nombre largo de la ficha ("Carrera en Miniatura: Autos") y Play el corto.
 const sinTildes = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const canon = n => { const x = sinTildes(n); const a = (F.play || []).find(p => { const y = sinTildes(p.nombre); return x === y || x.startsWith(y + ':') || x.startsWith(y + ' '); }); return a ? a.nombre : n; };
+const canon = n => { const x = sinTildes(n); const L = F.play || []; const a = L.find(p => sinTildes(p.nombre) === x) || L.find(p => { const y = sinTildes(p.nombre); return x.startsWith(y + ':') || x.startsWith(y + ' '); }); return a ? a.nombre : n; };  // el nombre exacto gana (20/12: ¡Bocón! +18 pisaba a ¡Bocón!)
 const app = n => { n = canon(n); return (APPS[n] ||= { nombre: n }); };
 async function play() {
   const items = [];
