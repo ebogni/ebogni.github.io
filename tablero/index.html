@@ -337,8 +337,8 @@ const ud = n => 'USD ' + Number(n).toLocaleString('es-AR');
 const fd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '';
 const baseN = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const mismaApp = (texto, nombre) => { const t = baseN(texto), n = baseN(nombre), corto = n.split(/[:(]/)[0].trim(); return t.includes(corto) || t.includes(corto.split(' ')[0] + ' ') && corto.split(' ')[0].length > 4; };
-const ICONO_APP = { carrera: '🏎️', truco: '🃏', filakot: '🧵', tatamigo: '🥋', pasaled: '💡', maestro: '🎓', automatch: '🚗', placago: '🪚', qprint: '🖨️', buraco: '🎴' };
-const NOMBRE_APP = { carrera: 'Carrera en Miniatura', truco: 'Anotador de Truco', filakot: 'FilaKot 3D', tatamigo: 'TatamiGo', pasaled: 'PasaLED', automatch: 'AutoMatch', maestro: 'Profe Vik', placago: 'PlacaGo' };
+const ICONO_APP = { carrera: '🏎️', truco: '🃏', filakot: '🧵', tatamigo: '🥋', pasaled: '💡', maestro: '🎓', automatch: '🚗', placago: '🪚', qprint: '🖨️', buraco: '🎴', profevik: '🎓', relojito: '⏳', bocon: '👄', bocon18: '👄', bichos: '🐞' };
+const NOMBRE_APP = { carrera: 'Carrera en Miniatura', truco: 'Anotador de Truco', filakot: 'FilaKot 3D', tatamigo: 'TatamiGo', pasaled: 'PasaLED', automatch: 'AutoMatch', maestro: 'Profe Vik', placago: 'PlacaGo', profevik: 'Profe Vik', buraco: 'Buraco Loco', relojito: 'Relojito', bocon: '¡Bocón!', bocon18: '¡Bocón! +18', bichos: 'Bichos al Frasco', qprint: 'Qprint' };
 const icApp = a => ICONO_APP[a.clave] || '📱';
 const idApp = a => 'app:' + (a.clave || baseN(a.nombre).replace(/\W+/g, '-'));
 // Serie del historial ({fecha: valor}) → [{fecha, n}] ordenada, últimos N días.
