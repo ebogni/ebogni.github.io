@@ -1,0 +1,10 @@
+{
+  "client_id": "https://vikingzone.app/tablero/cliente-playgama.json",
+  "client_name": "Tablero VikingZone",
+  "client_uri": "https://vikingzone.app/",
+  "redirect_uris": ["https://vikingzone.app/tablero/conectar.php"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "mcp"
+}

@@ -151,6 +151,89 @@ async function admob() {
   return { id: 'admob', titulo: 'Ganancias de AdMob', icono: '💰', items, oculta: true, cuando: { hasta: 'instante', nota: 'el día de hoy todavía no cerró' } };
 }
 
+// ---------- 🌐 Publicidad en la web (21/12/2026): Playgama Ad (juegos web) y AdSense (fichas, portada y apps web) ----------
+// Datos fijos en fuentes.json > publicidadWeb. El permiso de cada uno lo da Emanuel desde el tablero (💰 Ganancias → Conectar):
+// conectar.php lo guarda en permiso-<id>.json, en esta carpeta privada.
+const PUBWEB = {}; // { playgamaad: {...}, adsense: {...} }
+const permisoDe = id => { try { return JSON.parse(fs.readFileSync(DIR + 'permiso-' + id + '.json', 'utf8')); } catch (e) { return null; } };
+const diaArg = k => new Date(Date.now() - 3 * 3600e3 - k * 864e5).toISOString().slice(0, 10);
+const COLOR_RED = { playgamaad: '#3ecf7a', adsense: '#6ea8ff' };
+function baseRed(id) {
+  const c = F.publicidadWeb?.[id] || {};
+  return { id, nombre: c.nombre || id, corto: c.corto || c.nombre || id, icono: c.icono || '🌐', color: COLOR_RED[id], link: c.link, donde: c.donde || '', estado: c.estado || '', apps: c.apps || [], despues: c.despues || [], umbral: c.umbralUSD || null, desde: c.desde || null, boton: !!c.boton, falta: c.falta || '', conectado: false };
+}
+// dias: [{ fecha, gan, imp }] desde que arrancó la red → hoy, semana, mes, serie de 14 días y saldo para cobrar.
+function armarRed(id, dias, extra = {}) {
+  const hoy = diaArg(0), mesA = hoy.slice(0, 7), ant = new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7) - 2, 1)).toISOString().slice(0, 7), sem0 = diaArg(6);
+  const M = {}; for (const x of dias) { const m = (M[x.fecha] ||= { gan: 0, imp: 0 }); m.gan += x.gan; m.imp += x.imp; }
+  const sum = (f, k) => Object.entries(M).filter(([d]) => f(d)).reduce((s, [, v]) => s + v[k], 0);
+  const serie = []; for (let k = 13; k >= 0; k--) { const f = diaArg(k); serie.push({ fecha: f, gan: M[f]?.gan || 0, imp: M[f]?.imp || 0 }); }
+  const sb = F.publicidadWeb?.[id]?.saldoBase; // igual que en AdMob: después de un cobro se anota acá el saldo y la fecha
+  const r = { ...baseRed(id), conectado: true, serie, hoy: M[hoy]?.gan || 0, ayer: M[diaArg(1)]?.gan || 0, sem: sum(d => d >= sem0, 'gan'), mes: sum(d => d.startsWith(mesA), 'gan'), mesAnterior: sum(d => d.startsWith(ant), 'gan'),
+    impHoy: M[hoy]?.imp || 0, impSem: sum(d => d >= sem0, 'imp'), impMes: sum(d => d.startsWith(mesA), 'imp'), saldo: sb ? sb.monto + sum(d => d > sb.fecha, 'gan') : sum(() => true, 'gan'), porApp: [], ...extra };
+  PUBWEB[id] = r; return r;
+}
+const seccionRed = (id, r) => ({ id, titulo: 'Publicidad web: ' + r.nombre, icono: r.icono, oculta: true, items: r.conectado ? [{ nombre: 'Hoy', valor: usd(r.hoy), num: r.hoy }, { nombre: 'Este mes', valor: usd(r.mes), num: r.mes }] : [{ nombre: 'Sin conectar', valor: '—', detalle: 'Se conecta desde 💰 Ganancias', estado: 'espera' }], cuando: { hasta: 'instante', nota: 'el día de hoy todavía no cerró' } });
+// Dirección de una página de vikingzone.app → la app a la que pertenece (/placago/..., /ficha/placago/...).
+function appDePagina(u) {
+  let x; try { x = new URL(/^https?:/.test(u) ? u : 'https://' + u); } catch (e) { return null; }
+  const s = x.pathname.split('/').filter(Boolean), k = s[0] === 'ficha' ? s[1] : s[0]; if (!k) return null;
+  for (const [n, w] of Object.entries(F.web || {})) { const y = new URL(w); if (y.host === x.host && y.pathname.split('/').filter(Boolean)[0] === k) return canon(n.replace(/ \(.*/, '')); }
+  return FICHA_NOMBRE[k] || (F.viva?.apps || []).find(a => a.clave === k)?.nombre || null;
+}
+async function adsense() {
+  const id = 'adsense', pm = permisoDe(id);
+  if (!pm?.refresh) { PUBWEB[id] = baseRed(id); return seccionRed(id, PUBWEB[id]); }
+  const tok = await tokenGoogle(E.GOOGLE_CLIENT_ID || F.admob.clientId, E.GOOGLE_CLIENT_SECRET, pm.refresh), c = F.publicidadWeb[id];
+  const cta = 'https://adsense.googleapis.com/v2/accounts/' + c.cuenta, H = { headers: { Authorization: 'Bearer ' + tok } };
+  const pedir = async (desde, dims, mets) => {
+    const q = new URLSearchParams({ dateRange: 'CUSTOM', currencyCode: 'USD', reportingTimeZone: 'ACCOUNT_TIME_ZONE' }), h = diaArg(0);
+    for (const [k, f] of [['startDate', desde], ['endDate', h]]) { q.set(k + '.year', +f.slice(0, 4)); q.set(k + '.month', +f.slice(5, 7)); q.set(k + '.day', +f.slice(8, 10)); }
+    dims.forEach(x => q.append('dimensions', x)); mets.forEach(x => q.append('metrics', x));
+    const r = await fetch(`${cta}/reports:generate?${q}`, H), j = await r.json(); if (!r.ok) throw new Error('AdSense: ' + (j.error?.message || r.status).toString().slice(0, 200));
+    const hs = (j.headers || []).map(x => x.name); return (j.rows || []).map(x => Object.fromEntries(x.cells.map((y, i) => [hs[i], y.value ?? ''])));
+  };
+  const nuestro = d => /(^|\.)vikingzone\.app$/i.test(d || ''); // la cuenta también tiene YouTube: acá va solo la web
+  const filas = (await pedir(c.desde, ['DATE', 'OWNED_SITE_DOMAIN_NAME'], ['ESTIMATED_EARNINGS', 'IMPRESSIONS'])).filter(x => nuestro(x.OWNED_SITE_DOMAIN_NAME));
+  const extra = {};
+  try {
+    const s = await (await fetch(cta + '/sites', H)).json(), v = (s.sites || []).find(x => nuestro(x.domain));
+    const EST = { READY: ['Aprobada: ya muestra anuncios', 'bien'], GETTING_READY: ['Google está revisando el sitio', 'espera'], REQUIRES_REVIEW: ['Falta pedir la revisión del sitio', 'alerta'], NEEDS_ATTENTION: ['Google pide corregir algo del sitio', 'alerta'] }[v?.state];
+    if (EST) { extra.estado = EST[0]; extra.estadoTipo = EST[1]; }
+  } catch (e) { }
+  try { // de qué app salió: por la dirección de la página
+    const A = {}, sumar = async (desde, k) => { for (const x of await pedir(desde, ['PAGE_URL'], ['ESTIMATED_EARNINGS'])) { const n = appDePagina(x.PAGE_URL); if (n) (A[n] ||= { nombre: n, hoy: 0, sem: 0, mes: 0 })[k] += +x.ESTIMATED_EARNINGS || 0; } };
+    await sumar(diaArg(0), 'hoy'); await sumar(diaArg(6), 'sem'); await sumar(diaArg(0).slice(0, 8) + '01', 'mes'); extra.porApp = Object.values(A);
+  } catch (e) { console.log('AdSense por app: ' + e.message); }
+  return seccionRed(id, armarRed(id, filas.map(x => ({ fecha: x.DATE, gan: +x.ESTIMATED_EARNINGS || 0, imp: +x.IMPRESSIONS || 0 })), extra));
+}
+// Playgama Ad no tiene API común: los informes salen de su servidor MCP (https://ads.playgama.com/mcp) con el permiso de la cuenta vikingzone3d.
+async function mcpPlaygama() {
+  const id = 'playgamaad', pm = permisoDe(id); if (!pm?.refresh && !pm?.acceso) return null;
+  if (!pm.acceso || (pm.vence || 0) < Date.now() + 60e3) {
+    const r = await fetch('https://ads.playgama.com/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: pm.refresh || '', client_id: pm.cliente, resource: 'https://ads.playgama.com/mcp' }) });
+    const j = await r.json().catch(() => ({})); if (!j.access_token) throw new Error('Playgama Ad no renovó el permiso (' + r.status + '): volvé a tocar Conectar en 💰 Ganancias');
+    pm.acceso = j.access_token; pm.vence = Date.now() + (j.expires_in || 3600) * 1000; if (j.refresh_token) pm.refresh = j.refresh_token;
+    fs.writeFileSync(DIR + 'permiso-' + id + '.json', JSON.stringify(pm), { mode: 0o600 });
+  }
+  let sesion = null, n = 0;
+  const pedir = async (method, params, aviso) => {
+    const r = await fetch('https://ads.playgama.com/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + pm.acceso, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18', ...(sesion ? { 'Mcp-Session-Id': sesion } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', ...(aviso ? {} : { id: ++n }), method, params }), signal: AbortSignal.timeout(30e3) });
+    sesion = r.headers.get('mcp-session-id') || sesion; const x = await r.text(); if (!r.ok) throw new Error('Playgama Ad: ' + r.status + ' ' + x.slice(0, 120)); if (aviso) return;
+    const m = /^\s*\{/.test(x) ? JSON.parse(x) : x.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => { try { return JSON.parse(l.slice(5)); } catch (e) { return null; } }).find(y => y && y.id === n);
+    if (!m || m.error) throw new Error('Playgama Ad: ' + (m?.error?.message || 'respuesta vacía').slice(0, 160)); return m.result;
+  };
+  await pedir('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'tablero-vikingzone', version: '1' } }); await pedir('notifications/initialized', {}, true);
+  return pedir;
+}
+async function playgamaAd() {
+  const id = 'playgamaad', mcp = await mcpPlaygama();
+  if (!mcp) { PUBWEB[id] = baseRed(id); return seccionRed(id, PUBWEB[id]); }
+  // Primera vez: se guarda qué informes ofrece (playgamaad-herramientas.json) para terminar de leerlos.
+  const h = await mcp('tools/list', {}); fs.writeFileSync(DIR + 'playgamaad-herramientas.json', JSON.stringify(h, null, 1), { mode: 0o600 });
+  PUBWEB[id] = { ...baseRed(id), permiso: true, falta: 'Permiso dado ✓. Falta leer el informe de ganancias.' }; return seccionRed(id, PUBWEB[id]);
+}
+
 async function youtube() {
   if (!E.YOUTUBE_KEY) return pendiente('youtube', 'YouTube', '▶️', 'Falta la llave de YouTube (paso de permisos).');
   const canales = [];
@@ -430,8 +513,8 @@ async function conversion(secs) {
 function rentabilidad() {
   const items = [];
   for (const a of Object.values(APPS)) {
-    const usu = a.activas, porUsu = a.ganMes != null && usu ? a.ganMes / usu : null;
-    items.push({ nombre: a.nombre, valor: a.ganMes != null ? usd(a.ganMes) : '—', unidad: 'este mes',
+    const usu = a.activas, porUsu = a.ganMes != null && usu ? a.ganMes / usu : null; // por usuario: solo AdMob, porque los usuarios son los de Play
+    items.push({ nombre: a.nombre, valor: a.ganMes != null || a.ganWebMes ? usd((a.ganMes || 0) + (a.ganWebMes || 0)) : '—', unidad: 'este mes',
       detalle: `${usu != null ? fmt(usu) + ' usuarios activos' : 'usuarios activos: esperando informe'} · ${fmt(a.instalaciones ?? a.descargasMin)} descargas${porUsu != null ? ` · ${usd(porUsu)} por usuario` : ''}${a.ecpm != null ? ` · ${usd(a.ecpm)} cada 1000 anuncios` : ''}` });
   }
   return { id: 'rentabilidad', titulo: 'Rentabilidad por app', icono: '💵', items, cuando: { hasta: 'instante', periodo: 'este mes', nota: 'usuarios activos del informe de Play' } };
@@ -592,26 +675,34 @@ const HIST = (previo && previo.historial) || {};
 const CRUDOS = { ...((previo && previo.clicsCrudos) || {}) };
 // Refrescar UNA tarjeta (botón ↻ del tablero): FUENTE=<id>. Las demás quedan con su dato anterior tal cual.
 const FUENTE = (E.FUENTE || '').trim().replace(/^todo$/, ''); // "todo" (lo deja subir-fuentes) = juntar todo de nuevo
-const IDS = { AdMob: 'admob', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas', MundoLEDs: 'mundoleds', 'Estrellas en la web': 'votos' };
-const corre = id => !FUENTE || FUENTE === id || (FUENTE === 'conversion' && (id === 'play' || id === 'clics')) || (FUENTE === 'rentabilidad' && (id === 'play' || id === 'admob'));
+const IDS = { AdMob: 'admob', 'Playgama Ad': 'playgamaad', AdSense: 'adsense', 'Google Play': 'play', YouTube: 'youtube', Clics: 'clics', 'Estoy viva': 'viva', Portales: 'portales', Cults3D: 'cults', 'Apps en camino': 'camino', Sugerencias: 'sugerencias', 'Estadísticas web': 'estadisticas', MundoLEDs: 'mundoleds', 'Estrellas en la web': 'votos' };
+const corre = id => !FUENTE || FUENTE === id || (FUENTE === 'conversion' && (id === 'play' || id === 'clics')) || (FUENTE === 'rentabilidad' && (id === 'play' || id === 'admob' || id === 'adsense' || id === 'playgamaad'));
 if (FUENTE && previo) { // arranco desde lo anterior para no perder la plata ni las apps
   for (const a of previo.apps || []) Object.assign(app(a.nombre), a, { nombre: canon(a.nombre) });
   PLATA = previo.plata || null;
 }
 if (previo && previo.cults) CULTS = CULTS || previo.cults;
+for (const k of Object.keys(COLOR_RED)) PUBWEB[k] = (previo?.publicidadWeb || []).find(x => x.id === k) || baseRed(k); // si hoy falla, queda el último dato bueno
 // Cults3D: se le pregunta como mucho cada 2 h (cada 10 min lo bloqueaba); si falla, se espera 3 h. El ↻ de su tarjeta fuerza.
 const CULTS_CADA = 2 * 3600e3, CULTS_ESPERA_ERROR = 3 * 3600e3;
 let cultsProximo = (previo && previo.cultsProximo) || 0;
 const cultsPCnuevo = () => { try { return fs.statSync(DIR + 'cults-pc.json').mtimeMs > ((previo && previo.cultsPCvisto) || 0); } catch (e) { return false; } };
 let cultsPCvisto = (previo && previo.cultsPCvisto) || 0; try { cultsPCvisto = Math.max(cultsPCvisto, fs.statSync(DIR + 'cults-pc.json').mtimeMs); } catch (e) { }
-for (const [n, f] of [['AdMob', admob], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds], ['Estrellas en la web', votosFichas]]) {
+for (const [n, f] of [['AdMob', admob], ['Playgama Ad', playgamaAd], ['AdSense', adsense], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds], ['Estrellas en la web', votosFichas]]) {
   if (!corre(IDS[n])) { const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) { secciones.push(p); continue; } }
   if (n === 'Cults3D' && FUENTE !== 'cults' && Date.now() < cultsProximo && !cultsPCnuevo()) { const p = previo && previo.secciones.find(s => s.id === 'cults'); if (p) { secciones.push(p); continue; } }
   const t0 = Date.now(); PASO_HASTA = (n === 'Clics' || n === 'Estoy viva') ? t0 + 120e3 : Infinity;
   if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_ESPERA_ERROR; // si sale bien se corrige abajo
-  try { const sec = await f(); if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_CADA; console.log(`${n}: ${((Date.now() - t0) / 1000).toFixed(1)} s`); sec.buscado = new Date().toISOString(); sec.cuando ||= { hasta: 'instante' }; secciones.push(sec); } catch (e) { errores.push(n + ': ' + e.message); const p = previo && previo.secciones.find(s => s.titulo.includes(n)); if (p) secciones.push({ ...p, viejo: true, error: e.message }); }
+  try { const sec = await f(); if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_CADA; console.log(`${n}: ${((Date.now() - t0) / 1000).toFixed(1)} s`); sec.buscado = new Date().toISOString(); sec.cuando ||= { hasta: 'instante' }; secciones.push(sec); } catch (e) { errores.push(n + ': ' + e.message); const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) secciones.push({ ...p, viejo: true, error: e.message }); }
 }
-for (const [n, f] of [['Conversión', () => conversion(secciones)], ['Rentabilidad', rentabilidad]]) { const id = n === 'Conversión' ? 'conversion' : 'rentabilidad'; if (FUENTE && !corre(id) && !['play', 'admob', 'clics'].includes(FUENTE)) { const p = previo && previo.secciones.find(s => s.id === id); if (p) { secciones.splice(1, 0, p); continue; } } try { const sec = await f(); sec.buscado = new Date().toISOString(); secciones.splice(1, 0, sec); } catch (e) { errores.push(n + ': ' + e.message); } }
+// Lo que dejó la publicidad web, sumado a cada app (ganWebHoy / ganWebSem / ganWebMes) y en qué redes está cada una.
+for (const a of Object.values(APPS)) { delete a.ganWebHoy; delete a.ganWebSem; delete a.ganWebMes; delete a.redesWeb; }
+for (const r of Object.values(PUBWEB)) {
+  for (const n of r.apps) (app(n).redesWeb ||= []).push({ id: r.id, corto: r.corto });
+  for (const n of r.despues) (app(n).redesWeb ||= []).push({ id: r.id, corto: r.corto, despues: true });
+  for (const x of r.porApp || []) { const a = app(x.nombre); a.ganWebHoy = (a.ganWebHoy || 0) + x.hoy; a.ganWebSem = (a.ganWebSem || 0) + x.sem; a.ganWebMes = (a.ganWebMes || 0) + x.mes; }
+}
+for (const [n, f] of [['Conversión', () => conversion(secciones)], ['Rentabilidad', rentabilidad]]) { const id = n === 'Conversión' ? 'conversion' : 'rentabilidad'; if (FUENTE && !corre(id) && !['play', 'admob', 'adsense', 'playgamaad', 'clics'].includes(FUENTE)) { const p = previo && previo.secciones.find(s => s.id === id); if (p) { secciones.splice(1, 0, p); continue; } } try { const sec = await f(); sec.buscado = new Date().toISOString(); secciones.splice(1, 0, sec); } catch (e) { errores.push(n + ': ' + e.message); } }
 // Historial diario para ver cómo crece cada número (se guarda el último valor de cada día, 90 días).
 const hist = HIST, dia = hoyISO();
 for (const s of secciones) for (const it of s.items) if (it.num != null && !it.sub) { const k = s.id + '|' + it.nombre; (hist[k] ||= {})[dia] = it.num; const ks = Object.keys(hist[k]).sort(); while (ks.length > 90) delete hist[k][ks.shift()]; }
@@ -631,7 +722,7 @@ if (PLATA) { const prom = PLATA.serie.slice(6, 13).reduce((t, x) => t + x.gan, 0
 const descargas = secciones.find(s => s.id === 'play')?.items.reduce((t, it) => t + (it.num || 0), 0) ?? null;
 if (descargas != null) (hist['total|descargas'] ||= {})[dia] = descargas;
 if (PLATA) (hist['total|mes'] ||= {})[dia] = PLATA.mes;
-for (const a of Object.values(APPS)) { if (a.instalaciones != null) (hist['app|' + a.nombre + '|ins'] ||= {})[dia] = a.instalaciones; if (a.ganMes != null) (hist['app|' + a.nombre + '|gan'] ||= {})[dia] = a.ganMes; }
+for (const a of Object.values(APPS)) { if (a.instalaciones != null) (hist['app|' + a.nombre + '|ins'] ||= {})[dia] = a.instalaciones; if (a.ganMes != null || a.ganWebMes) (hist['app|' + a.nombre + '|gan'] ||= {})[dia] = (a.ganMes || 0) + (a.ganWebMes || 0); }
 // ¿Anda el permiso del botón ↻? (solo se prueba, nunca se muestra)
 let botonRefrescar = 'sin permiso cargado';
 if (E.TABLERO_DISPARAR) { try { const r = await fetch('https://api.github.com/repos/ebogni/ebogni.github.io/actions/workflows/tablero.yml', { headers: { Authorization: 'Bearer ' + E.TABLERO_DISPARAR, Accept: 'application/vnd.github+json', 'User-Agent': 'tablero' } }); botonRefrescar = r.ok ? 'listo' : 'el permiso no sirve (' + r.status + ')'; } catch (e) { botonRefrescar = 'no se pudo probar'; } }
@@ -643,11 +734,12 @@ let cot = (previo && previo.ingresos && previo.ingresos.cotizacion) || null;
 try { const r = await fetch('https://api.frankfurter.app/latest?from=EUR&to=USD'); const j = await r.json(); if (j.rates && j.rates.USD) cot = { EUR: j.rates.USD, fecha: j.date }; } catch (e) { }
 const aUSD = (n, mon) => n == null ? null : mon === 'USD' ? n : cot && cot[mon] ? n * cot[mon] : null;
 const fuentesPlata = [];
-if (PLATA) fuentesPlata.push({ nombre: 'AdMob (apps)', icono: '📱', mesUSD: PLATA.mes, hoyUSD: PLATA.hoy, cobrarUSD: PLATA.saldo, nota: PLATA.saldo != null ? `mínimo de cobro US$ ${PLATA.umbral}` : '' });
+if (PLATA) fuentesPlata.push({ id: 'admob', nombre: 'AdMob (apps)', icono: '📱', mesUSD: PLATA.mes, hoyUSD: PLATA.hoy, cobrarUSD: PLATA.saldo, nota: PLATA.saldo != null ? `mínimo de cobro US$ ${PLATA.umbral}` : '' });
+for (const r of Object.values(PUBWEB)) fuentesPlata.push({ id: r.id, nombre: r.nombre, icono: r.icono, mesUSD: r.mes || 0, hoyUSD: r.hoy || 0, cobrarUSD: r.saldo || 0, sinConectar: !r.conectado, nota: r.conectado ? (r.umbral ? `mínimo de cobro US$ ${r.umbral}` : '') : 'sin conectar' });
 if (CULTS) fuentesPlata.push({ nombre: 'Cults3D (modelos 3D)', icono: '🧩', mes: CULTS.mes, mon: CULTS.mon, mesUSD: aUSD(CULTS.mes, CULTS.mon), cobrarUSD: aUSD(CULTS.disponible + CULTS.retenido, CULTS.mon), nota: `${CULTS.disponible.toFixed(2)} ${CULTS.mon} disponibles · ${CULTS.retenido.toFixed(2)} retenidos` });
 for (const [k, n] of [['playgama', 'Playgama'], ['crazygames', 'CrazyGames'], ['y8', 'Y8']]) {
   const g = (F[k] || []).reduce((t, x) => t + (x.gananciaMesUSD || 0), 0), c = (F[k] || []).reduce((t, x) => t + (x.paraCobrarUSD || 0), 0);
-  fuentesPlata.push({ nombre: n + ' (web)', icono: '🌐', mesUSD: g, cobrarUSD: c, nota: (F[k] || []).some(x => x.gananciaMesUSD != null) ? 'cargado a mano' : 'todavía sin ingresos' });
+  fuentesPlata.push({ nombre: n + ' (portal)', icono: '🎮', mesUSD: g, cobrarUSD: c, nota: (F[k] || []).some(x => x.gananciaMesUSD != null) ? 'cargado a mano' : 'todavía sin ingresos' });
 }
 const sumar = k => fuentesPlata.reduce((t, x) => t + (x[k] || 0), 0);
 const INGRESOS = { mesUSD: sumar('mesUSD'), cobrarUSD: sumar('cobrarUSD'), fuentes: fuentesPlata, cotizacion: cot };
@@ -667,7 +759,7 @@ if (PUBLI?.publicaciones?.length && E.YOUTUBE_KEY) {
 }
 if (PUBLI?.salud && PUBLI.salud.ok === false) for (const p of PUBLI.salud.problemas || []) avisos.push('Publicaciones: ' + p.que + ' → ' + p.arreglo);
 { const jp = (previo?.apps || []).find(x => x.juego)?.juego; if (jp?.versiones && !Object.values(APPS).some(a => a.juego)) app('Carrera en Miniatura').juego = jp; } // si esta vuelta no leyó los contadores
-const datos = { v: 2, publicaciones: PUBLI, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, apps: Object.values(APPS).sort((a, b) => (b.ganMes || 0) - (a.ganMes || 0) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
+const datos = { v: 2, publicaciones: PUBLI, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, publicidadWeb: Object.values(PUBWEB), apps: Object.values(APPS).sort((a, b) => ((b.ganMes || 0) + (b.ganWebMes || 0)) - ((a.ganMes || 0) + (a.ganWebMes || 0)) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
 fs.writeFileSync(SALIDA, JSON.stringify(await cifrar(K, datos)));
 // PasaLED versión web: cuando la app aparece en Google Play, la página de descarga (pasaled/) pasa a mostrar el botón de Play.
 try {
