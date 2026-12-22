@@ -142,6 +142,7 @@ details summary{cursor:pointer;color:var(--azul);font-size:.88em;margin:10px 0 4
 .p3bot{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 10px}.p3bot button,.p3bot select{font:inherit;font-size:.88em;font-weight:650;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);cursor:pointer;max-width:100%}.p3bot select{flex:1 1 100%;min-width:0;font-weight:500}.p3bot .ok{background:#1f4d33;color:var(--sube);border-color:#2b6b47}.p3bot button[disabled]{opacity:.5}
 .p3iva{display:flex;gap:8px;align-items:center;font-size:.88em;margin:10px 0 4px;color:var(--mu)}.p3iva input{width:18px;height:18px;accent-color:var(--oro)}
 .card div.p3b{border-top:1px solid var(--bd)}.p3b details summary{margin:0}
+.p3tit{font-size:1.02em;font-weight:650;color:var(--tx)!important;margin:0!important;padding:4px 26px 4px 0}.p3tit small{color:var(--mu);font-weight:500;margin-left:6px}.p3bot .oro{background:var(--oro);border-color:var(--oro);color:#111}.p3p>b{font-size:1.08em}.p3p h3{margin:12px 0 2px}
 </style>
 </head>
 <body>
@@ -482,10 +483,11 @@ function fichaProyecto(p) {
     ${p.visto ? `<div class="cuando">Actualizado el ${fd(p.visto)}${sig ? ' · próximo cobro: ' + esc(sig.n) : ''}</div>` : ''}</section>`;
 }
 // ---------- 🖨️ PEDIDOS 3D (22/12/2026): diseños por encargo. Presupuestos, clientes y talleres salen del Gestor 3D de la PC (04 - Herramientas\Pedidos 3D). ----------
-// Los pedidos nuevos y los cambios de estado se guardan en el servidor (pedidos3d.php) y la PC pasa los estados al Gestor.
+// Desde el 22/12/2026 (noche) todo se maneja acá: se guarda en el servidor (pedidos3d.php). El Gestor de la PC quedó solo como historial viejo.
+// cots = [{t, wa, precios:{PLA:n}, dias, nota, est:'esperando'|'no'}]: las respuestas de las granjas, las carga Claude leyendo WhatsApp.
 const P3_E = ['📝 Borrador', '⏳ Pendiente de Respuesta', '📨 Enviado al Cliente', '✅ Aprobado / Ganado', '⚙️ En Producción', '📦 Listo para Entrega', '🤝 Entregado y Cobrado', '❌ Caído / Rechazado'];
 const P3_OK = '🤝 Entregado y Cobrado', P3_NO = '❌ Caído / Rechazado', p3Est = e => /Cobrado/.test(e) ? 'cobrado' : /Caído/.test(e) ? 'caido' : 'abierto';
-const p3Def = { id: '', que: '', cant: '', col: '', mat: ['PLA'], nota: '', costos: {}, dis: '', mar: '100', cli: '', wa: '', taller: '', iva: false, est: P3_E[0], links: [], nro: '' };
+const p3Def = { id: '', que: '', cant: '', col: '', mat: ['PLA'], nota: '', costos: {}, dis: '', mar: '100', cli: '', wa: '', taller: '', iva: false, est: P3_E[0], links: [], nro: '', cots: [] };
 const p3Copia = o => JSON.parse(JSON.stringify(o));
 let P3F = (() => { try { return { ...p3Copia(p3Def), ...JSON.parse(LS.get('tablero-pedido3d') || '{}') }; } catch (e) { return p3Copia(p3Def); } })();
 let P3S = null, P3ERR = '', P3PIDE = false;
@@ -524,10 +526,13 @@ function p3Datos(D) {
   const ped = Object.values({ ...Object.fromEntries((Q.pedidos || []).map(p => [p.id, p])), ...S.pedidos }).map(p => ({ ...p3Copia(p3Def), ...p, est3: p3Est(p.est) }));
   return { Q, pres, ped };
 }
+// El precio del taller: lo que Emanuel puso a mano o, si no, la cotización más barata de cada material.
+const p3Mejor = (f, m) => (f.cots || []).filter(c => c.est !== 'no' && p3Num((c.precios || {})[m]) > 0).sort((a, b) => p3Num(a.precios[m]) - p3Num(b.precios[m]) || (+a.dias || 999) - (+b.dias || 999))[0];
+const p3Costo = (f, m) => p3Num((f.costos || {})[m]) || p3Num(p3Mejor(f, m)?.precios[m]);
 // Cuentas de un pedido: una opción por material con precio cargado (o solo el diseño).
 function p3Calc(f) {
   const cant = Math.max(1, p3Num(f.cant)), dis = p3Num(f.dis), mar = p3Num(f.mar);
-  const ops = f.mat.map(m => ({ m, costo: p3Num((f.costos || {})[m]) })).filter(o => o.costo > 0).map(o => { const u = Math.round(o.costo * (1 + mar / 100)); return { ...o, u, sub: u * cant, total: u * cant + dis, queda: u * cant + dis - o.costo * cant }; });
+  const ops = f.mat.map(m => ({ m, costo: p3Costo(f, m) })).filter(o => o.costo > 0).map(o => { const u = Math.round(o.costo * (1 + mar / 100)); return { ...o, u, sub: u * cant, total: u * cant + dis, queda: u * cant + dis - o.costo * cant }; });
   if (!ops.length && dis) ops.push({ m: '', costo: 0, u: 0, sub: 0, total: dis, queda: dis });
   return { cant, dis, ops };
 }
@@ -535,15 +540,22 @@ function p3Texto(t) {
   const nom = (t.per || '').split(' ').slice(0, 2).join(' '), f = P3F, cant = p3Num(f.cant), m = f.mat;
   return `Hola${nom ? ' ' + nom : ''}, ¿cómo va? ¿Me cotizás esto?\n\n*${cant ? cant + ' × ' : ''}${f.que || '…'}*${f.col ? '\n' + f.col : ''}\nEn ${m.length > 1 ? m.slice(0, -1).join(', ') + ' y ' + m[m.length - 1] : m[0] || 'PLA'}${f.nota ? '\n' + f.nota : ''}\n\nPasame precio por unidad${m.length > 1 ? ' en cada material' : ''} y cuánto demorás. Ahí te mando el STL.`;
 }
+const p3Ops = (f, c) => c.ops.map(o => `<div class="fila"><span class="n">${o.m ? esc(o.m) : 'Solo diseño'}</span><span class="v" style="color:var(--oro)">${ars(o.total)}</span><span class="x"><span>${o.u ? ars(o.u) + ' c/u × ' + c.cant : ''}${o.u && c.dis ? ' + diseño ' + ars(c.dis) : ''}</span><span>Te queda ${ars(o.queda)}${f.iva ? ' · IVA aparte' : ''}</span></span></div>`).join('');
 function p3Salida(D) {
   const T = D.pedidos3d.talleres, f = P3F, c = p3Calc(f), sirve = T.filter(t => t.wa && f.mat.every(m => t.mat.toLowerCase().includes(m.toLowerCase()))).sort((a, b) => b.gano - a.gano || b.cotizo - a.cotizo);
   return [f.que ? `<details><summary>💬 Pedirle precio a un taller</summary><div class="p3msg">${esc(p3Texto({}))}</div><div class="cuando">Tocá a quién se lo mandás. Se abre WhatsApp con el mensaje escrito: adjuntás el STL y enviás.</div>
     <div class="p3tall">${sirve.map(t => `<a href="${esc(p3Wa(t.wa, p3Texto(t)))}" target="_blank" rel="noopener">💬 ${esc(t.n)}<small>${t.gano ? 'elegido en ' + t.gano + (t.gano === 1 ? ' pieza' : ' piezas') : t.cotizo ? 'ya te cotizó' : 'sin cotizaciones'}</small></a>`).join('') || '<p class="vacio">Ningún taller tiene cargados esos materiales juntos.</p>'}</div></details>` : '<p class="vacio">Escribí qué hay que imprimir y te armo el mensaje para los talleres.</p>',
-  c.ops.map(o => `<div class="fila"><span class="n">${o.m ? esc(o.m) : 'Solo diseño'}</span><span class="v" style="color:var(--oro)">${ars(o.total)}</span><span class="x"><span>${o.u ? ars(o.u) + ' c/u × ' + c.cant : ''}${o.u && c.dis ? ' + diseño ' + ars(c.dis) : ''}</span><span>Te queda ${ars(o.queda)}${f.iva ? ' · IVA aparte' : ''}</span></span></div>`).join('')];
+  p3Ops(f, c)];
 }
-const p3Costos = () => P3F.mat.map(m => `<label>${m}, taller c/u $<input data-p3="costo:${m}" value="${esc((P3F.costos || {})[m] || '')}" placeholder="4500" inputmode="decimal"></label>`).join('');
-const p3Sel = (k, e) => `<select data-p3e="${esc(k)}" aria-label="Estado">${[...new Set([...P3_E, e])].map(x => `<option${x === e ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
-const p3Bot = (k, est) => `<div class="p3bot">${p3Sel(k, est)}${p3Est(est) === 'cobrado' ? '' : `<button type="button" class="ok" data-p3a="ok" data-k="${esc(k)}">✓ Concluido</button>`}${p3Est(est) !== 'abierto' ? '' : `<button type="button" data-p3a="no" data-k="${esc(k)}">✗ No salió</button>`}</div>`;
+const p3Costos = () => P3F.mat.map(m => `<label>${m}, taller c/u $<input data-p3="costo:${m}" value="${esc((P3F.costos || {})[m] || '')}" placeholder="${p3Num(p3Mejor(P3F, m)?.precios[m]) || 4500}" inputmode="decimal"></label>`).join('');
+const p3Bot = (k, est) => p3Est(est) === 'abierto' ? `<div class="p3bot"><button type="button" class="ok" data-p3a="ok" data-k="${esc(k)}">✓ Concluido</button><button type="button" data-p3a="no" data-k="${esc(k)}">✗ No salió</button></div>`
+  : `<div class="p3bot">${p3Est(est) === 'cobrado' ? '' : `<button type="button" class="ok" data-p3a="ok" data-k="${esc(k)}">✓ Concluido</button>`}<button type="button" data-p3a="volver" data-k="${esc(k)}">↩ Volver a en marcha</button></div>`;
+// La carrera: quién cotizó, de más barato a más caro.
+function p3Carrera(p) {
+  const C = p.cots || []; if (!C.length) return '';
+  const min = c => Math.min(...p.mat.map(m => p3Num((c.precios || {})[m]) || Infinity)), con = C.filter(c => c.est !== 'no' && isFinite(min(c))).sort((a, b) => min(a) - min(b)), esp = C.filter(c => c.est !== 'no' && !isFinite(min(c))), no = C.filter(c => c.est === 'no');
+  return `<h3>🏁 Precios de las granjas · ${con.length} de ${C.length}</h3>${con.map(c => { const g = p.mat.filter(m => p3Mejor(p, m) === c); return `<div class="fila sub${g.length ? ' bien' : ''}"><span class="n">${g.length ? '🏆 ' : ''}${esc(c.t)} ${p3Link(c.wa, '💬')}</span><span class="v">${p.mat.filter(m => p3Num(c.precios[m])).map(m => `<small>${m}</small> ${ars(p3Num(c.precios[m]))}`).join('<br>')}</span><span class="x"><span>${c.dias ? 'En ' + esc(c.dias) + ' días' : 'Sin plazo'}</span>${c.nota ? `<span>${esc(c.nota)}</span>` : ''}</span></div>`; }).join('')}${esp.length ? `<div class="cuando">⏳ Esperando a: ${esp.map(c => esc(c.t) + (c.nota ? ' (' + esc(c.nota) + ')' : '')).join(', ')}</div>` : ''}${no.length ? `<div class="cuando">No participan: ${no.map(c => esc(c.t)).join(', ')}</div>` : ''}`;
+}
 function p3Vista(D) {
   if (!D.pedidos3d) return '<p class="vacio">Todavía no llegaron los datos del Gestor 3D.</p>';
   const { Q, pres, ped } = p3Datos(D);
@@ -553,19 +565,23 @@ function p3Vista(D) {
   // Lo abierto muestra los botones siempre; lo terminado, recién al desplegarlo.
   const caja = (k, cli, det, total, fecha, dentro, est) => { const a = p3Est(est) === 'abierto'; return `<div class="p3b"><details data-p3d="${esc(k)}"${P3AB.has(k) ? ' open' : ''}><summary><span class="n">${esc(cli)}<small>${esc(det)}</small></span><span class="v">${total}<small>${fd(fecha)}</small></span></summary><div>${dentro}${a ? '' : p3Bot(k, est)}</div></details>${a ? p3Bot(k, est) : ''}</div>`; };
   const filaB = b => caja('b:' + b.id, b.cli, b.items.map(i => i.cant + ' × ' + i.d).join(' · ') || 'Sin detalle', b.total ? ars(b.total) : 'Sin precio', b.fecha, `${p3Link(wa(b.cli))}${b.items.map(i => `<div class="fila sub"><span class="n">${i.cant} × ${esc(i.d)}${i.mat ? ` <span class="chip">${esc(i.mat)}</span>` : ''}</span><span class="v">${i.sub ? ars(i.sub) : '—'}</span><span class="x"><span>${i.cu ? esc(i.taller) + ' a ' + ars(i.cu) + ' c/u' : i.dis ? 'Diseño propio' : 'Falta el precio del taller'}</span>${i.cot.length > 1 ? `<span>Cotizaron: ${i.cot.map(c => esc(c.t) + ' ' + ars(c.c)).join(' · ')}</span>` : ''}</span></div>`).join('')}${b.taller && b.total ? `<div class="cuando">Costo de impresión ${ars(b.taller)} · te queda ${ars(b.total - b.taller)}</div>` : ''}`, b.estTxt);
-  const filaP = p => { const c = p3Calc(p); return caja('p:' + p.id, p.cli || 'Sin cliente', (p.cant ? p.cant + ' × ' : '') + p.que, c.ops.length === 1 ? ars(c.ops[0].total) : c.ops.length ? c.ops.length + ' opciones' : 'Sin precio', p.fecha, `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'}${p.taller ? '<br>🏭 ' + esc(p.taller) : ''}</div>${p3Link(p.wa)} ${(p.links || []).map(l => `<a class="web" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.n)} ↗</a>`).join(' ')}<div class="p3bot"><button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Abrir y cotizar</button></div>`, p.est); };
+  const filaP = p => {
+    const c = p3Calc(p), a = p.est3 === 'abierto', k = 'p:' + p.id;
+    const cuerpo = `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'} ${p3Link(p.wa)}</div>${p3Carrera(p)}${c.ops.length ? `<h3>Para el cliente</h3>${p3Ops(p, c)}` : ''}<div class="p3bot">${c.ops.length ? `<button type="button" class="oro" data-p3a="pdfde" data-k="${esc(p.id)}">📄 Presupuesto PDF</button>` : ''}<button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Cambiar</button></div>`;
+    if (!a) return caja(k, p.cli || 'Sin cliente', (p.cant ? p.cant + ' × ' : '') + p.que, c.ops.length === 1 ? ars(c.ops[0].total) : '—', p.fecha, cuerpo, p.est);
+    return `<div class="p3p"><b>${esc(p.cli || 'Sin cliente')}</b><div class="cli">${esc((p.cant ? p.cant + ' × ' : '') + p.que)}</div>${cuerpo}${p3Bot(k, p.est)}</div>`;
+  };
   const fila = x => x.p ? filaP(x.p) : filaB(x.b);
   const inp = (k, t, ph, x) => `<label>${t}<input data-p3="${k}" value="${esc(P3F[k])}" placeholder="${ph}" ${x || ''}></label>`;
   const [msg, cta] = p3Salida(D);
-  let g = `<section class="card" data-k="p3-abiertos"><h2>🔥 En marcha <small>${ab.length}</small></h2>${P3ERR ? `<div class="aviso rojo">⚠️ <span>No pude leer lo guardado: ${esc(P3ERR)}</span></div>` : ''}${ab.map(fila).join('') || '<p class="vacio">No hay nada en marcha.</p>'}</section>`;
-  g += `<section class="card" data-k="p3-armar" id="p3form"><h2>${P3F.id ? '✏️ Pedido abierto' : '➕ Pedido nuevo'}</h2><div class="p3f">${inp('cli', 'Cliente', 'Nombre o empresa', 'list="p3clis"')}${inp('wa', 'WhatsApp', '264 555 1234', 'inputmode="tel"')}${inp('que', 'Qué hay que imprimir', 'Llavero con logo')}${inp('cant', 'Cantidad', '100', 'inputmode="numeric"')}${inp('col', 'Colores', 'Cuerpo naranja')}${inp('nota', 'Aclaración', 'El logo cambia')}</div><datalist id="p3clis">${Q.clientes.map(c => `<option value="${esc(c.n)}">`).join('')}</datalist>
+  const pab = ab.filter(x => x.p), bab = ab.filter(x => x.b);
+  let g = `<section class="card" data-k="p3-abiertos"><h2>🔥 En marcha <small>${ab.length}</small></h2>${P3ERR ? `<div class="aviso rojo">⚠️ <span>No pude leer lo guardado: ${esc(P3ERR)}</span></div>` : ''}${pab.map(fila).join('')}${bab.map(fila).join('')}${ab.length ? '' : '<p class="vacio">No hay nada en marcha.</p>'}</section>`;
+  g += `<section class="card" data-k="p3-armar" id="p3form"><details data-p3d="form"${P3AB.has('form') ? ' open' : ''}><summary class="p3tit">${P3F.id ? '✏️ Cambiar pedido' : '➕ Pedido nuevo'}</summary><div class="p3f">${inp('cli', 'Cliente', 'Nombre o empresa', 'list="p3clis"')}${inp('wa', 'WhatsApp', '264 555 1234', 'inputmode="tel"')}${inp('que', 'Qué hay que imprimir', 'Llavero con logo')}${inp('cant', 'Cantidad', '100', 'inputmode="numeric"')}${inp('col', 'Colores', 'Cuerpo naranja')}${inp('nota', 'Aclaración', 'El logo cambia')}</div><datalist id="p3clis">${Q.clientes.map(c => `<option value="${esc(c.n)}">`).join('')}</datalist>
     <div class="p3m">${['PLA', 'PETG', 'ABS', 'TPU', 'Nylon'].map(m => `<button type="button" data-p3m="${m}" class="${P3F.mat.includes(m) ? 'on' : ''}">${m}</button>`).join('')}</div><div id="p3msg">${msg}</div>
     <h3>Precio</h3><div class="p3f" id="p3cos">${p3Costos()}</div><div class="p3f" style="margin-top:8px">${inp('dis', 'Diseño $', '25000', 'inputmode="decimal"')}${inp('mar', 'Margen %', '100', 'inputmode="decimal"')}</div><label class="p3iva"><input type="checkbox" id="p3iva"${P3F.iva ? ' checked' : ''}> Sumar IVA ${num(+Q.conf?.iva || 21)}% en el presupuesto</label><div id="p3cta">${cta}</div>
-    <div class="p3bot"><button type="button" class="ok" data-p3a="guardar">💾 Guardar</button><button type="button" data-p3a="pdf">📄 Presupuesto PDF</button><button type="button" data-p3a="nuevo">Limpiar</button></div></section>`;
-  g += `<section class="card" data-k="p3-hist"><h2>📁 Terminados <small>${cob.length} cobrados · ${cai.length} no salieron</small></h2>${cob.map(fila).join('')}<details data-p3d="caidos"${P3AB.has('caidos') ? ' open' : ''}><summary>Ver los ${cai.length} que no salieron</summary>${cai.map(fila).join('')}</details></section>`;
-  g += `<section class="card" data-k="p3-talleres"><h2>🏭 Talleres <small>${Q.talleres.length}</small></h2>${Q.talleres.slice().sort((a, b) => b.gano - a.gano || b.cotizo - a.cotizo).map(t => `<div class="fila sub"><span class="n">${esc(t.n)}${t.per && t.per !== t.n ? ` <small>${esc(t.per)}</small>` : ''}</span><span class="v">${p3Link(t.wa)}</span><span class="x"><span>${esc(t.mat)}</span><span>${t.cotizo ? `cotizó ${t.cotizo} piezas · elegido en ${t.gano}` : 'sin cotizaciones'}</span>${t.nota ? `<span>${esc(t.nota)}</span>` : ''}</span></div>`).join('')}</section>`;
-  g += `<section class="card" data-k="p3-cli"><h2>👥 Clientes <small>${Q.clientes.length}</small></h2>${Q.clientes.slice().reverse().map(c => `<div class="fila sub"><span class="n">${esc(c.n)}${c.emp ? ` <small>${esc(c.emp)}</small>` : ''}</span><span class="v">${p3Link(c.wa)}</span>${c.nota ? `<span class="x"><span>${esc(c.nota)}</span></span>` : ''}</div>`).join('')}</section>`;
-  return `<div class="kpis">${grande('🔥 En marcha', num(ab.length), 'pedidos y presupuestos')}${grande('🤝 Cobrado', ars(S(cob, 'total')), cob.length + ' trabajos', 'var(--oro)')}${grande('💵 Te quedó', ars(S(cob, 'total') - S(cob, 'taller')), 'sacando la impresión', 'var(--sube)')}${grande('🎯 Salen', cob.length + cai.length ? (cob.length / (cob.length + cai.length) * 10).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—', 'de cada 10 presupuestos')}</div><div class="cuando">Gestor 3D de tu PC leído ${hace(Q.cuando)}</div><div class="grilla">${g}</div>`;
+    <div class="p3bot"><button type="button" class="ok" data-p3a="guardar">💾 Guardar</button><button type="button" data-p3a="pdf">📄 Presupuesto PDF</button><button type="button" data-p3a="nuevo">Limpiar</button></div></details></section>`;
+  g += `<section class="card" data-k="p3-hist"><details data-p3d="p3-hist"${P3AB.has('p3-hist') ? ' open' : ''}><summary class="p3tit">📁 Terminados <small>${cob.length} cobrados · ${cai.length} no salieron</small></summary>${cob.map(fila).join('')}<details data-p3d="caidos"${P3AB.has('caidos') ? ' open' : ''}><summary>Ver los ${cai.length} que no salieron</summary>${cai.map(fila).join('')}</details></details></section><section class="card" data-k="p3-talleres"><details data-p3d="p3-talleres"${P3AB.has('p3-talleres') ? ' open' : ''}><summary class="p3tit">🏭 Granjas <small>${Q.talleres.length}</small></summary>${Q.talleres.slice().sort((a, b) => b.gano - a.gano || b.cotizo - a.cotizo).map(t => `<div class="fila sub"><span class="n">${esc(t.n)}${t.per && t.per !== t.n ? ` <small>${esc(t.per)}</small>` : ''}</span><span class="v">${p3Link(t.wa)}</span><span class="x"><span>${esc(t.mat)}</span><span>${t.cotizo ? `cotizó ${t.cotizo} piezas · elegido en ${t.gano}` : 'sin cotizaciones'}</span>${t.nota ? `<span>${esc(t.nota)}</span>` : ''}</span></div>`).join('')}</details></section><section class="card" data-k="p3-cli"><details data-p3d="p3-cli"${P3AB.has('p3-cli') ? ' open' : ''}><summary class="p3tit">👥 Clientes <small>${Q.clientes.length}</small></summary>${Q.clientes.slice().reverse().map(c => `<div class="fila sub"><span class="n">${esc(c.n)}${c.emp ? ` <small>${esc(c.emp)}</small>` : ''}</span><span class="v">${p3Link(c.wa)}</span>${c.nota ? `<span class="x"><span>${esc(c.nota)}</span></span>` : ''}</div>`).join('')}</details></section>`;
+  return `<div class="kpis">${grande('🔥 En marcha', num(ab.length), 'pedidos')}${grande('💵 Te quedó', ars(S(cob, 'total') - S(cob, 'taller')), 'en ' + cob.length + ' trabajos cobrados', 'var(--sube)')}</div><div class="grilla">${g}</div>`;
 }
 function p3Memo() { LS.set('tablero-pedido3d', JSON.stringify(P3F)); }
 function p3Refrescar() {
@@ -625,9 +641,8 @@ document.addEventListener('input', e => {
   if (k === 'cli') { const c = ULT?.pedidos3d.clientes.find(c => c.n === v), w = document.querySelector('[data-p3=wa]'); if (c?.wa && w) P3F.wa = w.value = c.wa; }
   p3Refrescar();
 });
-document.addEventListener('change', async e => {
+document.addEventListener('change', e => {
   if (e.target.id === 'p3iva') { P3F.iva = e.target.checked; p3Refrescar(); }
-  const k = e.target.dataset?.p3e; if (k && !await p3Pasar(k, e.target.value) && ULT) pintar(ULT);
 });
 document.addEventListener('toggle', e => { const k = e.target.dataset?.p3d; if (k) P3AB[e.target.open ? 'add' : 'delete'](k); }, true);
 document.addEventListener('click', async e => {
@@ -635,8 +650,9 @@ document.addEventListener('click', async e => {
   if (b) { const m = b.dataset.p3m, L = P3F.mat; P3F.mat = L.includes(m) ? (L.length > 1 ? L.filter(x => x !== m) : L) : [...L, m]; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', P3F.mat.includes(x.dataset.p3m))); $('p3cos').innerHTML = p3Costos(); return p3Refrescar(); }
   const a = e.target.closest('[data-p3a]'); if (!a) return; const q = a.dataset.p3a, k = a.dataset.k;
   if (q === 'ok' || q === 'no') { a.disabled = true; if (!await p3Pasar(k, q === 'ok' ? P3_OK : P3_NO)) a.disabled = false; }
-  else if (q === 'abrir') { const p = p3Datos(ULT).ped.find(x => x.id === k); if (p) { P3F = p3Copia(p); delete P3F.est3; p3Memo(); pintar(ULT); $('p3form').scrollIntoView({ behavior: 'smooth' }); } }
-  else if (q === 'nuevo') { P3F = p3Copia(p3Def); p3Memo(); pintar(ULT); }
+  else if (q === 'volver') p3Pasar(k, P3_E[1]);
+  else if (q === 'abrir' || q === 'pdfde') { const p = p3Datos(ULT).ped.find(x => x.id === k); if (p) { P3F = p3Copia(p); delete P3F.est3; p3Memo(); if (q === 'pdfde') return p3Pdf(a); P3AB.add('form'); pintar(ULT); $('p3form').scrollIntoView({ behavior: 'smooth' }); } }
+  else if (q === 'nuevo') { P3F = p3Copia(p3Def); p3Memo(); P3AB.delete('form'); pintar(ULT); }
   else if (q === 'guardar') { a.disabled = true; await p3GuardarPedido(); a.disabled = false; }
   else if (q === 'pdf') p3Pdf(a);
 });
