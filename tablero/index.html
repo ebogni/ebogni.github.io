@@ -448,6 +448,9 @@ function fichaProyecto(p) {
     <div class="cli">${esc(p.cliente || '')}</div>
     ${p.linkCliente ? `<div class="fila" data-visitas="${esc(p.linkCliente.split('/').filter(Boolean).pop())}" style="align-items:center"><span class="n">👀 Veces que el cliente abrió su tablero<br><small class="visx" style="color:var(--mu)">Consultando…</small></span><span class="v"><b class="vis" style="font-size:1.6em;line-height:1">…</b></span><span class="x" style="display:block"><span class="visl" style="display:block;color:var(--mu);font-size:.85em"></span></span></div>` : ''}
     ${p.linkCliente ? `<div class="fila sub"><span class="n">🔗 Tablero de avance para el cliente · <a href="${esc(p.linkCliente)}" target="_blank" rel="noopener">abrir ↗</a></span><span class="v"><button class="agr copiar" data-txt="${esc(p.linkCliente)}">📋 Copiar</button></span><span class="x"><span>${esc(p.linkCliente)}</span></span></div>` : ''}
+    ${(p.enlaces || []).length ? (() => { // 22/12/2026: todos los enlaces del proyecto, agrupados, con 📤 Compartir (WhatsApp, mail, etc.) y 📋 Copiar
+      const G = [...new Set(p.enlaces.map(x => x.g || 'Enlaces'))];
+      return `<h3>🔗 Enlaces</h3>${G.map(g => `<div style="margin:8px 0 2px;font-size:.8em;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.04em">${esc(g)}</div>${p.enlaces.filter(x => (x.g || 'Enlaces') == g).map(x => `<div class="fila sub"><span class="n"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.n)} ↗</a></span><span class="v" style="white-space:nowrap"><button class="agr compartir" data-url="${esc(x.url)}" data-n="${esc(x.n)}" title="Compartir por WhatsApp, mail…">📤 Compartir</button> <button class="agr copiar" data-txt="${esc(x.url)}" title="Copiar el link">📋</button></span><span class="x"><span>${x.nota ? esc(x.nota) + ' · ' : ''}${esc(x.url)}</span></span></div>`).join('')}`).join('')}`; })() : ''}
     ${(p.entregas || []).length ? (() => { const hoy = new Date(new Date().toDateString()), dd = f => Math.round((new Date(f + 'T00:00') - hoy) / 864e5);
       const prox = p.entregas.find(e => !e.hecha);
       return `<h3>🗓️ Entregas${prox ? ` · próxima en ${dd(prox.fecha) > 0 ? dd(prox.fecha) + ' días' : dd(prox.fecha) == 0 ? 'hoy' : 'atrasada'}` : ''}</h3><div style="position:relative;margin:6px 0 4px;padding-left:22px">
@@ -924,6 +927,13 @@ document.addEventListener('click', async e => {
 // 💌 Agradecer: escribís en castellano, se traduce (traductor gratuito, sin clave), se copia y se abre el perfil en Cults3D para pegarlo.
 let GR = null;
 document.addEventListener("click", async e => {
+  const sh = e.target.closest('.compartir');
+  if (sh) { // 📤 Compartir: en el celu abre la hoja de compartir (WhatsApp, mail…); en la compu, WhatsApp Web con el link
+    e.preventDefault(); const url = sh.dataset.url, n = sh.dataset.n || '', txt = n + ': ' + url;
+    if (navigator.share) { try { await navigator.share({ title: n, text: n, url }); } catch (er) { } }
+    else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+    return;
+  }
   const cp = e.target.closest('.copiar');
   if (cp) { // copia la sugerencia (app · tipo: texto) para pasársela a Claude
     e.preventDefault(); const txt = cp.dataset.txt || ('Sugerencia de la app — ' + cp.dataset.c);
