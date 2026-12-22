@@ -138,7 +138,10 @@ details summary{cursor:pointer;color:var(--azul);font-size:.88em;margin:10px 0 4
 .p3msg{white-space:pre-line;background:var(--card2);border-radius:12px;padding:10px 12px;font-size:.92em;margin-bottom:6px;overflow-wrap:anywhere}
 .p3tall{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;margin:8px 0}.p3tall a{display:block;padding:9px 11px;border-radius:11px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);text-decoration:none;font-weight:650;font-size:.88em}.p3tall a:hover{border-color:var(--sube)}.p3tall small{display:block;color:var(--mu);font-weight:500}
 .p3p{border:1px solid var(--oro);border-radius:12px;padding:10px 12px;margin-bottom:8px}.p3p .cli{color:var(--mu);font-size:.88em}.p3p .cuando{margin:4px 0}.p3p a.web{margin-left:0}.p3p a.web,.p3b a.web,[data-k^=p3-] a.web{color:var(--azul);text-decoration:none}.p3p .ahora{background:var(--card2);border-radius:10px;padding:8px 10px;margin:8px 0 4px;font-size:.9em}
-.card details.p3b{border-top:1px solid var(--bd)}.card .p3b>summary{display:flex;justify-content:space-between;gap:10px;margin:0;padding:9px 0;color:var(--tx);font-size:1em;list-style:none}.p3b>summary::-webkit-details-marker{display:none}.p3b summary .n{min-width:0;font-weight:600}.p3b summary small{display:block;color:var(--mu);font-size:.82em;font-weight:500}.p3b summary .v{text-align:right;font-weight:700;white-space:nowrap}.p3b>div{padding:0 0 10px}
+.card .p3b summary{display:flex;justify-content:space-between;gap:10px;margin:0;padding:9px 0;color:var(--tx);font-size:1em;list-style:none}.p3b summary::-webkit-details-marker{display:none}.p3b summary .n{min-width:0;font-weight:600}.p3b summary small{display:block;color:var(--mu);font-size:.82em;font-weight:500}.p3b summary .v{text-align:right;font-weight:700;white-space:nowrap}.p3b details>div{padding:0 0 4px}
+.p3bot{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 10px}.p3bot button,.p3bot select{font:inherit;font-size:.88em;font-weight:650;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);cursor:pointer;max-width:100%}.p3bot select{flex:1 1 100%;min-width:0;font-weight:500}.p3bot .ok{background:#1f4d33;color:var(--sube);border-color:#2b6b47}.p3bot button[disabled]{opacity:.5}
+.p3iva{display:flex;gap:8px;align-items:center;font-size:.88em;margin:10px 0 4px;color:var(--mu)}.p3iva input{width:18px;height:18px;accent-color:var(--oro)}
+.card div.p3b{border-top:1px solid var(--bd)}.p3b details summary{margin:0}
 </style>
 </head>
 <body>
@@ -478,44 +481,165 @@ function fichaProyecto(p) {
     ${M.length ? `<h3>Módulos</h3>${M.map(m => `<div class="fila ${/listo|entregad/i.test(m.estado) ? 'bien' : ''}"><span class="n">${esc(m.n)}</span><span class="v"><span class="chip ${/listo|entregad/i.test(m.estado) ? 'bien' : /curso|desarroll/i.test(m.estado) ? 'espera' : ''}">${esc(m.estado || 'Pendiente')}</span></span></div>`).join('')}` : ''}</details>
     ${p.visto ? `<div class="cuando">Actualizado el ${fd(p.visto)}${sig ? ' · próximo cobro: ' + esc(sig.n) : ''}</div>` : ''}</section>`;
 }
-// ---------- 🖨️ PEDIDOS 3D (22/12/2026): diseños por encargo. Los datos salen del Gestor 3D de la PC (04 - Herramientas\Pedidos 3D). ----------
-const P3_EST = { esperando: ['⏳ Esperando respuesta', 'espera'], borrador: ['📝 Borrador', 'espera'], encurso: ['🔧 En curso', 'espera'], listo: ['📦 Listo para entregar', 'espera'], cobrado: ['🤝 Entregado y cobrado', 'bien'], caido: ['❌ No salió', ''] };
-const p3Def = { que: '', cant: '', col: '', mat: ['PLA'], nota: '', costo: '', dis: '', mar: '100' };
-let P3F = (() => { try { return { ...p3Def, ...JSON.parse(LS.get('tablero-pedido3d') || '{}') }; } catch (e) { return { ...p3Def }; } })();
+// ---------- 🖨️ PEDIDOS 3D (22/12/2026): diseños por encargo. Presupuestos, clientes y talleres salen del Gestor 3D de la PC (04 - Herramientas\Pedidos 3D). ----------
+// Los pedidos nuevos y los cambios de estado se guardan en el servidor (pedidos3d.php) y la PC pasa los estados al Gestor.
+const P3_E = ['📝 Borrador', '⏳ Pendiente de Respuesta', '📨 Enviado al Cliente', '✅ Aprobado / Ganado', '⚙️ En Producción', '📦 Listo para Entrega', '🤝 Entregado y Cobrado', '❌ Caído / Rechazado'];
+const P3_OK = '🤝 Entregado y Cobrado', P3_NO = '❌ Caído / Rechazado', p3Est = e => /Cobrado/.test(e) ? 'cobrado' : /Caído/.test(e) ? 'caido' : 'abierto';
+const p3Def = { id: '', que: '', cant: '', col: '', mat: ['PLA'], nota: '', costos: {}, dis: '', mar: '100', cli: '', wa: '', taller: '', iva: false, est: P3_E[0], links: [], nro: '' };
+const p3Copia = o => JSON.parse(JSON.stringify(o));
+let P3F = (() => { try { return { ...p3Copia(p3Def), ...JSON.parse(LS.get('tablero-pedido3d') || '{}') }; } catch (e) { return p3Copia(p3Def); } })();
+let P3S = null, P3ERR = '', P3PIDE = false;
+const P3AB = new Set();
 const p3Wa = (n, t) => 'https://wa.me/' + n + (t ? '?text=' + encodeURIComponent(t) : '');
 const p3Link = (n, t) => n ? `<a class="web" href="${p3Wa(n)}" target="_blank" rel="noopener">${t || '💬 WhatsApp'}</a>` : '';
-const p3Num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const p3Tel = t => { const n = String(t || '').replace(/\D/g, ''); return !n || n.startsWith('549') ? n : '549' + (n.startsWith('54') ? n.slice(2) : n); };
+const p3Num = v => { const n = parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+async function p3Pedir(cuerpo) {
+  const r = await fetch('pedidos3d.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() });
+  if (r.status === 409) throw new Error('version');
+  if (!r.ok) throw new Error('el servidor dijo ' + r.status);
+  return r.json();
+}
+const p3Leer = async () => { const s = await p3Pedir({ accion: 'leer', firma: await mundoFirma('pedidos3d|leer') }); return { v: +s.v || 0, estados: { ...s.estados }, pedidos: { ...s.pedidos } }; };
+async function p3Cargar() {
+  if (P3S || P3PIDE) return;
+  P3PIDE = true;
+  try { while (!K) await new Promise(r => setTimeout(r, 500)); P3S = await p3Leer(); P3ERR = ''; } catch (e) { P3ERR = e.message; }
+  P3PIDE = false; if (ULT && (VISTA === 'pedidos3d' || VISTA === 'todos')) pintar(ULT);
+}
+// Cambia algo y lo guarda. Si otro aparato guardó en el medio, vuelve a leer y aplica el cambio sobre lo nuevo.
+async function p3Guardar(cambio, aviso) {
+  try {
+    for (let i = 0; ; i++) {
+      const s = p3Copia(i || !P3S ? await p3Leer() : P3S); cambio(s); s.v++;
+      const datos = JSON.stringify(s);
+      try { await p3Pedir({ accion: 'guardar', datos, firma: await mundoFirma('pedidos3d|' + datos) }); P3S = s; P3ERR = ''; break; } catch (e) { if (e.message !== 'version' || i > 2) throw e; }
+    }
+    avisar('✓ Guardado', esc(aviso), false, 4); if (ULT) pintar(ULT); return true;
+  } catch (e) { avisar('No se guardó', 'Probá de nuevo: ' + esc(e.message), true, 8); return false; }
+}
+function p3Datos(D) {
+  const Q = D.pedidos3d, S = P3S || { estados: {}, pedidos: {} };
+  const pres = Q.presupuestos.map(b => { const o = S.estados[b.id], e = o && o.t > Q.cuando ? o.e : b.estTxt; return { ...b, estTxt: e, est: p3Est(e) }; });
+  const ped = Object.values({ ...Object.fromEntries((Q.pedidos || []).map(p => [p.id, p])), ...S.pedidos }).map(p => ({ ...p3Copia(p3Def), ...p, est3: p3Est(p.est) }));
+  return { Q, pres, ped };
+}
+// Cuentas de un pedido: una opción por material con precio cargado (o solo el diseño).
+function p3Calc(f) {
+  const cant = Math.max(1, p3Num(f.cant)), dis = p3Num(f.dis), mar = p3Num(f.mar);
+  const ops = f.mat.map(m => ({ m, costo: p3Num((f.costos || {})[m]) })).filter(o => o.costo > 0).map(o => { const u = Math.round(o.costo * (1 + mar / 100)); return { ...o, u, sub: u * cant, total: u * cant + dis, queda: u * cant + dis - o.costo * cant }; });
+  if (!ops.length && dis) ops.push({ m: '', costo: 0, u: 0, sub: 0, total: dis, queda: dis });
+  return { cant, dis, ops };
+}
 function p3Texto(t) {
   const nom = (t.per || '').split(' ').slice(0, 2).join(' '), f = P3F, cant = p3Num(f.cant), m = f.mat;
   return `Hola${nom ? ' ' + nom : ''}, ¿cómo va? ¿Me cotizás esto?\n\n*${cant ? cant + ' × ' : ''}${f.que || '…'}*${f.col ? '\n' + f.col : ''}\nEn ${m.length > 1 ? m.slice(0, -1).join(', ') + ' y ' + m[m.length - 1] : m[0] || 'PLA'}${f.nota ? '\n' + f.nota : ''}\n\nPasame precio por unidad${m.length > 1 ? ' en cada material' : ''} y cuánto demorás. Ahí te mando el STL.`;
 }
 function p3Salida(D) {
-  const T = D.pedidos3d.talleres, f = P3F, sirve = T.filter(t => t.wa && f.mat.every(m => t.mat.toLowerCase().includes(m.toLowerCase()))).sort((a, b) => b.gano - a.gano || b.cotizo - a.cotizo);
-  const cant = Math.max(1, p3Num(f.cant)), costo = p3Num(f.costo), dis = p3Num(f.dis), precio = costo * (1 + p3Num(f.mar) / 100), total = precio * cant + dis;
-  return [f.que ? `<div class="ahora p3msg">${esc(p3Texto({}))}</div><div class="cuando">Tocá a quién se lo mandás. Se abre WhatsApp con el mensaje escrito: adjuntás el STL y enviás.</div>
-    <div class="p3tall">${sirve.map(t => `<a href="${esc(p3Wa(t.wa, p3Texto(t)))}" target="_blank" rel="noopener">💬 ${esc(t.n)}<small>${t.gano ? 'elegido en ' + t.gano + (t.gano === 1 ? ' pieza' : ' piezas') : t.cotizo ? 'ya te cotizó' : 'sin cotizaciones'}</small></a>`).join('') || '<p class="vacio">Ningún taller tiene cargados esos materiales juntos.</p>'}</div>` : '<p class="vacio">Escribí qué hay que imprimir y te armo el mensaje para los talleres.</p>',
-  costo || dis ? `<div class="kpis" style="margin-top:8px">${grande('Precio por unidad', ars(precio), 'sin el diseño')}${grande('Total al cliente', ars(total), cant + (cant === 1 ? ' unidad' : ' unidades') + (dis ? ' + diseño' : ''), 'var(--oro)')}${grande('Te queda', ars(total - costo * cant), 'antes de impuestos', 'var(--sube)')}</div>` : ''];
+  const T = D.pedidos3d.talleres, f = P3F, c = p3Calc(f), sirve = T.filter(t => t.wa && f.mat.every(m => t.mat.toLowerCase().includes(m.toLowerCase()))).sort((a, b) => b.gano - a.gano || b.cotizo - a.cotizo);
+  return [f.que ? `<details><summary>💬 Pedirle precio a un taller</summary><div class="p3msg">${esc(p3Texto({}))}</div><div class="cuando">Tocá a quién se lo mandás. Se abre WhatsApp con el mensaje escrito: adjuntás el STL y enviás.</div>
+    <div class="p3tall">${sirve.map(t => `<a href="${esc(p3Wa(t.wa, p3Texto(t)))}" target="_blank" rel="noopener">💬 ${esc(t.n)}<small>${t.gano ? 'elegido en ' + t.gano + (t.gano === 1 ? ' pieza' : ' piezas') : t.cotizo ? 'ya te cotizó' : 'sin cotizaciones'}</small></a>`).join('') || '<p class="vacio">Ningún taller tiene cargados esos materiales juntos.</p>'}</div></details>` : '<p class="vacio">Escribí qué hay que imprimir y te armo el mensaje para los talleres.</p>',
+  c.ops.map(o => `<div class="fila"><span class="n">${o.m ? esc(o.m) : 'Solo diseño'}</span><span class="v" style="color:var(--oro)">${ars(o.total)}</span><span class="x"><span>${o.u ? ars(o.u) + ' c/u × ' + c.cant : ''}${o.u && c.dis ? ' + diseño ' + ars(c.dis) : ''}</span><span>Te queda ${ars(o.queda)}${f.iva ? ' · IVA aparte' : ''}</span></span></div>`).join('')];
 }
+const p3Costos = () => P3F.mat.map(m => `<label>${m}, taller c/u $<input data-p3="costo:${m}" value="${esc((P3F.costos || {})[m] || '')}" placeholder="4500" inputmode="decimal"></label>`).join('');
+const p3Sel = (k, e) => `<select data-p3e="${esc(k)}" aria-label="Estado">${[...new Set([...P3_E, e])].map(x => `<option${x === e ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+const p3Bot = (k, est) => `<div class="p3bot">${p3Sel(k, est)}${p3Est(est) === 'cobrado' ? '' : `<button type="button" class="ok" data-p3a="ok" data-k="${esc(k)}">✓ Concluido</button>`}${p3Est(est) !== 'abierto' ? '' : `<button type="button" data-p3a="no" data-k="${esc(k)}">✗ No salió</button>`}</div>`;
 function p3Vista(D) {
-  const Q = D.pedidos3d; if (!Q) return '<p class="vacio">Todavía no llegaron los datos del Gestor 3D.</p>';
-  const B = Q.presupuestos, cob = B.filter(b => b.est === 'cobrado'), cai = B.filter(b => b.est === 'caido'), ab = B.filter(b => b.est !== 'cobrado' && b.est !== 'caido'), S = (L, k) => L.reduce((t, b) => t + b[k], 0), ped = Q.pedidos.filter(p => p.abierto);
+  if (!D.pedidos3d) return '<p class="vacio">Todavía no llegaron los datos del Gestor 3D.</p>';
+  const { Q, pres, ped } = p3Datos(D);
+  const T = [...ped.map(p => { const c = p3Calc(p), u = c.ops.length === 1 ? c.ops[0] : null; return { est: p.est3, fecha: p.fecha, total: u ? u.total : 0, taller: u ? u.costo * c.cant : 0, p }; }), ...pres.map(b => ({ est: b.est, fecha: b.fecha, total: b.total, taller: b.taller, b }))].sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0);
+  const de = e => T.filter(x => x.est === e), ab = de('abierto'), cob = de('cobrado'), cai = de('caido'), S = (L, k) => L.reduce((t, x) => t + x[k], 0);
   const wa = n => { const c = Q.clientes.find(c => n === c.n || n.startsWith(c.n + ' (')); return c ? c.wa : ''; };
-  const fila = b => `<details class="p3b"><summary><span class="n">${esc(b.cli)}<small>${esc(b.items.map(i => i.cant + ' × ' + i.d).join(' · ') || 'Sin detalle')}</small></span><span class="v">${b.total ? ars(b.total) : 'Sin precio'}<small>${fd(b.fecha)}</small></span></summary>
-    <div><span class="chip ${P3_EST[b.est][1]}">${P3_EST[b.est][0]}</span> ${p3Link(wa(b.cli))}${b.items.map(i => `<div class="fila sub"><span class="n">${i.cant} × ${esc(i.d)}${i.mat ? ` <span class="chip">${esc(i.mat)}</span>` : ''}</span><span class="v">${i.sub ? ars(i.sub) : '—'}</span><span class="x"><span>${i.cu ? esc(i.taller) + ' a ' + ars(i.cu) + ' c/u' : i.dis ? 'Diseño propio' : 'Falta el precio del taller'}</span>${i.cot.length > 1 ? `<span>Cotizaron: ${i.cot.map(c => esc(c.t) + ' ' + ars(c.c)).join(' · ')}</span>` : ''}</span></div>`).join('')}${b.taller && b.total ? `<div class="cuando">Costo de impresión ${ars(b.taller)} · te queda ${ars(b.total - b.taller)}</div>` : ''}</div></details>`;
+  // Lo abierto muestra los botones siempre; lo terminado, recién al desplegarlo.
+  const caja = (k, cli, det, total, fecha, dentro, est) => { const a = p3Est(est) === 'abierto'; return `<div class="p3b"><details data-p3d="${esc(k)}"${P3AB.has(k) ? ' open' : ''}><summary><span class="n">${esc(cli)}<small>${esc(det)}</small></span><span class="v">${total}<small>${fd(fecha)}</small></span></summary><div>${dentro}${a ? '' : p3Bot(k, est)}</div></details>${a ? p3Bot(k, est) : ''}</div>`; };
+  const filaB = b => caja('b:' + b.id, b.cli, b.items.map(i => i.cant + ' × ' + i.d).join(' · ') || 'Sin detalle', b.total ? ars(b.total) : 'Sin precio', b.fecha, `${p3Link(wa(b.cli))}${b.items.map(i => `<div class="fila sub"><span class="n">${i.cant} × ${esc(i.d)}${i.mat ? ` <span class="chip">${esc(i.mat)}</span>` : ''}</span><span class="v">${i.sub ? ars(i.sub) : '—'}</span><span class="x"><span>${i.cu ? esc(i.taller) + ' a ' + ars(i.cu) + ' c/u' : i.dis ? 'Diseño propio' : 'Falta el precio del taller'}</span>${i.cot.length > 1 ? `<span>Cotizaron: ${i.cot.map(c => esc(c.t) + ' ' + ars(c.c)).join(' · ')}</span>` : ''}</span></div>`).join('')}${b.taller && b.total ? `<div class="cuando">Costo de impresión ${ars(b.taller)} · te queda ${ars(b.total - b.taller)}</div>` : ''}`, b.estTxt);
+  const filaP = p => { const c = p3Calc(p); return caja('p:' + p.id, p.cli || 'Sin cliente', (p.cant ? p.cant + ' × ' : '') + p.que, c.ops.length === 1 ? ars(c.ops[0].total) : c.ops.length ? c.ops.length + ' opciones' : 'Sin precio', p.fecha, `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'}${p.taller ? '<br>🏭 ' + esc(p.taller) : ''}</div>${p3Link(p.wa)} ${(p.links || []).map(l => `<a class="web" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.n)} ↗</a>`).join(' ')}<div class="p3bot"><button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Abrir y cotizar</button></div>`, p.est); };
+  const fila = x => x.p ? filaP(x.p) : filaB(x.b);
   const inp = (k, t, ph, x) => `<label>${t}<input data-p3="${k}" value="${esc(P3F[k])}" placeholder="${ph}" ${x || ''}></label>`;
   const [msg, cta] = p3Salida(D);
-  let g = `<section class="card" data-k="p3-abiertos"><h2>🔥 En marcha <small>${ped.length + ab.length}</small></h2>${ped.map(p => { const i = p.pasos.findIndex(s => !s.ok); return `<div class="p3p"><b>${esc(p.que)}</b><div class="cli">${esc(p.cli)} ${p3Link(p.wa)}</div><div class="cuando">${esc(p.detalle)}</div><div class="cuotas">${p.pasos.map((s, j) => `<i class="${s.ok ? 'bien' : j === i ? 'espera' : ''}" title="${esc(s.t)}"></i>`).join('')}</div><div class="ahora">👉 ${esc(p.falta || p.pasos[i]?.t || '')}</div>${(p.links || []).map(l => `<a class="web" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.n)} ↗</a>`).join('')}</div>`; }).join('')}${ab.map(fila).join('')}</section>`;
-  g += `<section class="card" data-k="p3-armar" id="p3form"><h2>✍️ Pedir cotización</h2><div class="p3f">${inp('que', 'Qué hay que imprimir', 'Llavero con logo')}${inp('cant', 'Cantidad', '100', 'inputmode="numeric"')}${inp('col', 'Colores', 'Cuerpo naranja, tapa negra')}${inp('nota', 'Aclaración', 'El logo cambia, es para cotizar')}</div>
+  let g = `<section class="card" data-k="p3-abiertos"><h2>🔥 En marcha <small>${ab.length}</small></h2>${P3ERR ? `<div class="aviso rojo">⚠️ <span>No pude leer lo guardado: ${esc(P3ERR)}</span></div>` : ''}${ab.map(fila).join('') || '<p class="vacio">No hay nada en marcha.</p>'}</section>`;
+  g += `<section class="card" data-k="p3-armar" id="p3form"><h2>${P3F.id ? '✏️ Pedido abierto' : '➕ Pedido nuevo'}</h2><div class="p3f">${inp('cli', 'Cliente', 'Nombre o empresa', 'list="p3clis"')}${inp('wa', 'WhatsApp', '264 555 1234', 'inputmode="tel"')}${inp('que', 'Qué hay que imprimir', 'Llavero con logo')}${inp('cant', 'Cantidad', '100', 'inputmode="numeric"')}${inp('col', 'Colores', 'Cuerpo naranja')}${inp('nota', 'Aclaración', 'El logo cambia')}</div><datalist id="p3clis">${Q.clientes.map(c => `<option value="${esc(c.n)}">`).join('')}</datalist>
     <div class="p3m">${['PLA', 'PETG', 'ABS', 'TPU', 'Nylon'].map(m => `<button type="button" data-p3m="${m}" class="${P3F.mat.includes(m) ? 'on' : ''}">${m}</button>`).join('')}</div><div id="p3msg">${msg}</div>
-    <h3>Cuánto cobrarle al cliente</h3><div class="p3f tres">${inp('costo', 'Taller, c/u $', '4500', 'inputmode="decimal"')}${inp('dis', 'Diseño $', '25000', 'inputmode="decimal"')}${inp('mar', 'Margen %', '100', 'inputmode="decimal"')}</div><div id="p3cta">${cta}</div></section>`;
+    <h3>Precio</h3><div class="p3f" id="p3cos">${p3Costos()}</div><div class="p3f" style="margin-top:8px">${inp('dis', 'Diseño $', '25000', 'inputmode="decimal"')}${inp('mar', 'Margen %', '100', 'inputmode="decimal"')}</div><label class="p3iva"><input type="checkbox" id="p3iva"${P3F.iva ? ' checked' : ''}> Sumar IVA ${num(+Q.conf?.iva || 21)}% en el presupuesto</label><div id="p3cta">${cta}</div>
+    <div class="p3bot"><button type="button" class="ok" data-p3a="guardar">💾 Guardar</button><button type="button" data-p3a="pdf">📄 Presupuesto PDF</button><button type="button" data-p3a="nuevo">Limpiar</button></div></section>`;
+  g += `<section class="card" data-k="p3-hist"><h2>📁 Terminados <small>${cob.length} cobrados · ${cai.length} no salieron</small></h2>${cob.map(fila).join('')}<details data-p3d="caidos"${P3AB.has('caidos') ? ' open' : ''}><summary>Ver los ${cai.length} que no salieron</summary>${cai.map(fila).join('')}</details></section>`;
   g += `<section class="card" data-k="p3-talleres"><h2>🏭 Talleres <small>${Q.talleres.length}</small></h2>${Q.talleres.slice().sort((a, b) => b.gano - a.gano || b.cotizo - a.cotizo).map(t => `<div class="fila sub"><span class="n">${esc(t.n)}${t.per && t.per !== t.n ? ` <small>${esc(t.per)}</small>` : ''}</span><span class="v">${p3Link(t.wa)}</span><span class="x"><span>${esc(t.mat)}</span><span>${t.cotizo ? `cotizó ${t.cotizo} piezas · elegido en ${t.gano}` : 'sin cotizaciones'}</span>${t.nota ? `<span>${esc(t.nota)}</span>` : ''}</span></div>`).join('')}</section>`;
-  g += `<section class="card" data-k="p3-hist"><h2>📁 Terminados <small>${cob.length} cobrados · ${cai.length} no salieron</small></h2>${cob.map(fila).join('')}<details><summary>Ver los ${cai.length} que no salieron</summary>${cai.map(fila).join('')}</details></section>`;
   g += `<section class="card" data-k="p3-cli"><h2>👥 Clientes <small>${Q.clientes.length}</small></h2>${Q.clientes.slice().reverse().map(c => `<div class="fila sub"><span class="n">${esc(c.n)}${c.emp ? ` <small>${esc(c.emp)}</small>` : ''}</span><span class="v">${p3Link(c.wa)}</span>${c.nota ? `<span class="x"><span>${esc(c.nota)}</span></span>` : ''}</div>`).join('')}</section>`;
-  return `<div class="kpis">${grande('🔥 En marcha', num(ped.length + ab.length), 'pedidos y presupuestos')}${grande('🤝 Cobrado', ars(S(cob, 'total')), cob.length + ' trabajos', 'var(--oro)')}${grande('💵 Te quedó', ars(S(cob, 'total') - S(cob, 'taller')), 'sacando la impresión', 'var(--sube)')}${grande('🎯 Salen', cob.length + cai.length ? (cob.length / (cob.length + cai.length) * 10).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—', 'de cada 10 presupuestos')}</div><div class="cuando">Datos del Gestor 3D de tu PC · leídos ${hace(Q.cuando)} · último cambio en el Gestor: ${fd(Q.baseDel)}</div><div class="grilla">${g}</div>`;
+  return `<div class="kpis">${grande('🔥 En marcha', num(ab.length), 'pedidos y presupuestos')}${grande('🤝 Cobrado', ars(S(cob, 'total')), cob.length + ' trabajos', 'var(--oro)')}${grande('💵 Te quedó', ars(S(cob, 'total') - S(cob, 'taller')), 'sacando la impresión', 'var(--sube)')}${grande('🎯 Salen', cob.length + cai.length ? (cob.length / (cob.length + cai.length) * 10).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—', 'de cada 10 presupuestos')}</div><div class="cuando">Gestor 3D de tu PC leído ${hace(Q.cuando)}</div><div class="grilla">${g}</div>`;
 }
-function p3Refrescar() { LS.set('tablero-pedido3d', JSON.stringify(P3F)); if (!ULT || !$('p3msg')) return; const [m, c] = p3Salida(ULT); $('p3msg').innerHTML = m; $('p3cta').innerHTML = c; }
-document.addEventListener('input', e => { const k = e.target.dataset?.p3; if (!k) return; P3F[k] = e.target.value; p3Refrescar(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-p3m]'); if (!b) return; const m = b.dataset.p3m, L = P3F.mat; P3F.mat = L.includes(m) ? (L.length > 1 ? L.filter(x => x !== m) : L) : [...L, m]; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', P3F.mat.includes(x.dataset.p3m))); p3Refrescar(); });
+function p3Memo() { LS.set('tablero-pedido3d', JSON.stringify(P3F)); }
+function p3Refrescar() {
+  p3Memo(); const c = $('p3msg'); if (!ULT || !c) return;
+  const ab = c.querySelector('details')?.open, [m, t] = p3Salida(ULT); c.innerHTML = m; $('p3cta').innerHTML = t;
+  if (ab && c.querySelector('details')) c.querySelector('details').open = true;
+}
+async function p3Pasar(k, est) {
+  const tipo = k[0], id = k.slice(2), p = tipo === 'p' ? p3Datos(ULT).ped.find(x => x.id === id) : null;
+  if (tipo === 'p' && !p) return false;
+  return p3Guardar(s => { if (tipo === 'b') s.estados[id] = { e: est, t: new Date().toISOString() }; else { const q = { ...p, ...(s.pedidos[id] || {}), est }; delete q.est3; s.pedidos[id] = q; } }, 'Quedó en: ' + est);
+}
+async function p3GuardarPedido() {
+  if (!P3F.que.trim()) { avisar('Falta un dato', 'Escribí qué hay que imprimir.', true, 5); return false; }
+  const id = P3F.id || 'p' + Date.now().toString(36), f = { ...p3Copia(P3F), id, wa: p3Tel(P3F.wa) }, viejo = p3Datos(ULT).ped.find(x => x.id === id);
+  f.fecha = viejo?.fecha || new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); f.est = viejo?.est || P3_E[0]; delete f.est3;
+  P3F = p3Copia(f); p3Memo();
+  return p3Guardar(s => { s.pedidos[id] = f; }, f.que);
+}
+// Presupuesto A5 con el mismo formato que el del Gestor 3D.
+async function p3Pdf(btn) {
+  const f = P3F, Q = ULT.pedidos3d, C = Q.conf || {}, c = p3Calc(f);
+  if (!f.cli.trim() || !f.que.trim() || !c.ops.length) return avisar('Falta un dato', 'Para el presupuesto hacen falta el cliente, qué es y el precio.', true, 6);
+  btn.disabled = true;
+  try {
+    if (!window.jspdf) await new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'jspdf.umd.min.js'; s.onload = ok; s.onerror = () => mal(new Error('no cargó el armador de PDF')); document.head.append(s); });
+    if (!f.nro) { const v = String(Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 1000)).padStart(9, '0'); f.nro = v.slice(0, -5) + '-' + v.slice(-5); } // misma numeración que el Gestor
+    const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a5' }), W = 148, M = 10, D2 = W - M;
+    const pesos = n => '$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const letra = (e, t, col) => { d.setFont('helvetica', e); d.setFontSize(t); d.setTextColor(col || '#2c3e50'); }, der = { align: 'right' };
+    try { const b = await (await fetch('logo-presupuesto.jpg')).blob(), u = await new Promise(r => { const l = new FileReader(); l.onload = () => r(l.result); l.readAsDataURL(b); }); d.addImage(u, 'JPEG', M, 10, 62, 62 * 170 / 589); } catch (e) { letra('bold', 16); d.text('VIKINGZONE', M, 18); }
+    letra('bold', 14); d.text('PRESUPUESTO', D2, 15, der);
+    letra('normal', 9, '#7f8c8d'); d.text(`N° ${f.nro} | ${new Date().toLocaleDateString('es-AR')}`, D2, 21, der);
+    letra('bold', 11); d.text(d.splitTextToSize(f.cli.toUpperCase(), 66), D2, 28, der);
+    let y = 46; const xd = M + 14, xu = D2 - 30, xs = D2 - 2;
+    d.setFillColor('#f8f9fa'); d.rect(M, y - 5, W - 2 * M, 7.5, 'F'); letra('bold', 8); d.text('Cant.', M + 2, y); d.text('Descripción', xd, y); d.text('P. Unit', xu, y, der); d.text('Subtotal', xs, y, der); y += 8;
+    const ivaP = +C.iva || 21;
+    const renglon = (cant, txt, u, s) => { letra('normal', 9); const L = d.splitTextToSize(txt, 56); d.text(String(cant), M + 2, y); d.text(L, xd, y); if (u) d.text(pesos(u), xu, y, der); d.text(pesos(s), xs, y, der); y += L.length * 4.2 + 1; d.setDrawColor('#ecf0f1'); d.line(M, y - 2, D2, y - 2); y += 3.5; };
+    c.ops.forEach((o, i) => {
+      if (c.ops.length > 1) { letra('bold', 9.5); d.text(`Opción ${i + 1}: ${o.m}`, M + 2, y); y += 6; }
+      if (o.u) renglon(c.cant, `${f.que}${o.m ? ' en ' + o.m : ''}${f.col ? '. ' + f.col : ''}`, o.u, o.sub);
+      if (c.dis) renglon(1, o.u ? 'Servicio de diseño personalizado' : f.que + ' (diseño)', 0, c.dis);
+      const iva = f.iva ? o.total * ivaP / 100 : 0;
+      if (iva) { letra('normal', 8.5, '#7f8c8d'); d.text('Subtotal', xu, y, der); d.text(pesos(o.total), xs, y, der); y += 4.5; d.text(`IVA ${ivaP}%`, xu, y, der); d.text(pesos(iva), xs, y, der); y += 3; }
+      letra('bold', 11, '#ffffff'); const t = `TOTAL: ${pesos(o.total + iva)}`, w = d.getTextWidth(t) + 8; d.setFillColor('#27ae60'); d.rect(D2 - w, y, w, 8, 'F'); d.text(t, D2 - 4, y + 5.6, der); y += 17;
+    });
+    if (y > 184) { d.addPage(); y = 20; } else y = 186;
+    d.setDrawColor('#ecf0f1'); d.line(M, y, D2, y); letra('bold', 7, '#7f8c8d'); d.text('CONDICIONES COMERCIALES', M, y + 5); letra('normal', 8); d.text(d.splitTextToSize(`Validez: ${C.validez || '-'} | Pago: ${C.pago || '-'} | Entrega: ${C.entrega || '-'}`, W - 2 * M), M, y + 10);
+    const nom = `Presupuesto_${f.nro}_VikingZone.pdf`, arch = new File([d.output('blob')], nom, { type: 'application/pdf' });
+    if (/Android|iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [arch] })) { try { await navigator.share({ files: [arch], title: 'Presupuesto' }); } catch (e) { if (e.name !== 'AbortError') d.save(nom); } } else d.save(nom);
+    await p3GuardarPedido(); // guarda el número junto con el pedido
+  } catch (e) { avisar('No salió el PDF', e.message, true, 8); } finally { btn.disabled = false; }
+}
+document.addEventListener('input', e => {
+  const k = e.target.dataset?.p3; if (!k) return; const v = e.target.value;
+  if (k.startsWith('costo:')) (P3F.costos ||= {})[k.slice(6)] = v; else P3F[k] = v;
+  if (k === 'cli') { const c = ULT?.pedidos3d.clientes.find(c => c.n === v), w = document.querySelector('[data-p3=wa]'); if (c?.wa && w) P3F.wa = w.value = c.wa; }
+  p3Refrescar();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id === 'p3iva') { P3F.iva = e.target.checked; p3Refrescar(); }
+  const k = e.target.dataset?.p3e; if (k && !await p3Pasar(k, e.target.value) && ULT) pintar(ULT);
+});
+document.addEventListener('toggle', e => { const k = e.target.dataset?.p3d; if (k) P3AB[e.target.open ? 'add' : 'delete'](k); }, true);
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-p3m]');
+  if (b) { const m = b.dataset.p3m, L = P3F.mat; P3F.mat = L.includes(m) ? (L.length > 1 ? L.filter(x => x !== m) : L) : [...L, m]; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', P3F.mat.includes(x.dataset.p3m))); $('p3cos').innerHTML = p3Costos(); return p3Refrescar(); }
+  const a = e.target.closest('[data-p3a]'); if (!a) return; const q = a.dataset.p3a, k = a.dataset.k;
+  if (q === 'ok' || q === 'no') { a.disabled = true; if (!await p3Pasar(k, q === 'ok' ? P3_OK : P3_NO)) a.disabled = false; }
+  else if (q === 'abrir') { const p = p3Datos(ULT).ped.find(x => x.id === k); if (p) { P3F = p3Copia(p); delete P3F.est3; p3Memo(); pintar(ULT); $('p3form').scrollIntoView({ behavior: 'smooth' }); } }
+  else if (q === 'nuevo') { P3F = p3Copia(p3Def); p3Memo(); pintar(ULT); }
+  else if (q === 'guardar') { a.disabled = true; await p3GuardarPedido(); a.disabled = false; }
+  else if (q === 'pdf') p3Pdf(a);
+});
 // Lista de vistas del desplegable (se arma con los datos).
 function listaVistas(D, A) {
   const L = [['todos', '🏠 Todo de un vistazo'], ['ganancias', '💰 Ganancias'], ['publicaciones', '📣 Publicaciones'], ['apps', '📱 Todas las apps']];
@@ -556,7 +680,7 @@ function pintar(D) {
     if (yt.length) m += ficha('youtube', '▶️', 'YouTube', num(yt.reduce((t, c) => t + (nro(c.valor) || 0), 0)), 'suscriptores en ' + yt.length + ' canales', chispa(serieH(H['youtube|' + (yt.find(c => /bogni/i.test(c.nombre)) || yt[0]).nombre]), '#ff6257'));
     if (PW.length) m += ficha('portales', '🌐', 'Juegos web', PW.filter(p => p.estado === 'bien' || /publicad/i.test(p.valor)).length + ' / ' + PW.length, 'publicados en portales', `<div class="puntos">${PW.map(p => `<i class="${p.estado || (/rechaz/i.test(p.valor) ? 'alerta' : '')}" title="${esc(p.portal)}: ${esc(p.valor)}"></i>`).join('')}</div>`);
     m += ficha('mundoleds', '🏪', 'MundoLEDs', '🔗', 'redes, web y accesos del negocio', '');
-    if (D.pedidos3d) { const Q = D.pedidos3d, n = Q.pedidos.filter(p => p.abierto).length + Q.presupuestos.filter(b => !['cobrado', 'caido'].includes(b.est)).length; m += ficha('pedidos3d', '🖨️', 'Pedidos 3D', num(n), 'en marcha · cobrado ' + ars(Q.presupuestos.filter(b => b.est === 'cobrado').reduce((t, b) => t + b.total, 0)), ''); }
+    if (D.pedidos3d) { const { pres, ped } = p3Datos(D), n = pres.filter(b => b.est === 'abierto').length + ped.filter(p => p.est3 === 'abierto').length; m += ficha('pedidos3d', '🖨️', 'Pedidos 3D', num(n), 'pedidos en marcha', ''); }
     if (cam.length) m += ficha('camino', '🛠️', 'Apps en camino', cam.length, cam.map(c => esc(c.nombre.split(' (')[0])).join(' · '), '');
     (D.proyectos || []).forEach((p, i) => { const C = p.cuotas || [], cob = C.filter(c => c.cobrada).reduce((t, c) => t + c.usd, 0), tot = p.totalUSD || C.reduce((t, c) => t + c.usd, 0); m += ficha('proy:' + i, '💼', p.nombre, ud(cob), 'cobrado de ' + ud(tot), progreso(cob, tot, Math.round(cob / (tot || 1) * 100) + '% cobrado', 'var(--sube)') + (p.avance ? progreso(p.avance.hechas, p.avance.total, p.avance.pct + '% desarrollado', 'var(--azul)') : ''), 'var(--sube)'); });
     h += `<h2 class="titulo">Tocá un proyecto para ver solo lo suyo</h2><div class="mosaicos">${m}</div>`;
@@ -700,6 +824,7 @@ function pintar(D) {
   }
   $('contenido').innerHTML = h;
   if (VISTA === 'mundoleds') mundoCargar();
+  if (D.pedidos3d && !P3ERR && (VISTA === 'pedidos3d' || VISTA === 'todos')) p3Cargar();
   const gr = $('contenido').querySelector('.grilla'); if (gr) ordenable(gr, 'tablero-orden-' + VISTA.replace(/:.*/, ''));
 }
 
