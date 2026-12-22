@@ -731,6 +731,8 @@ const INGRESOS = { mesUSD: sumar('mesUSD'), cobrarUSD: sumar('cobrarUSD'), fuent
 (hist['total|ingresos'] ||= {})[dia] = INGRESOS.mesUSD;
 // Gestor de publicaciones (PC): deja publicaciones-pc.json en esta carpeta privada (PC\gestor\subir-estado.ps1). Va cifrado con el resto.
 let PUBLI = null; try { PUBLI = JSON.parse(fs.readFileSync(DIR + 'publicaciones-pc.json', 'utf8')); } catch (e) { }
+// 🖨️ Pedidos 3D (22/12/2026): los manda la PC (04 - Herramientas\Pedidos 3D) a esta carpeta privada. Van cifrados con el resto.
+let PED3D = (previo && previo.pedidos3d) || null; try { PED3D = JSON.parse(fs.readFileSync(DIR + 'pedidos3d-pc.json', 'utf8').replace(/^\uFEFF/, '')); } catch (e) { if (e.code !== 'ENOENT') errores.push('Pedidos 3D: ' + e.message); }
 // Vistas de YouTube de cada publicación (16/12/2026): las de Facebook las trae la PC (gestor.py, campo fb_vistas).
 if (PUBLI?.publicaciones?.length && E.YOUTUBE_KEY) {
   try {
@@ -744,7 +746,7 @@ if (PUBLI?.publicaciones?.length && E.YOUTUBE_KEY) {
 }
 if (PUBLI?.salud && PUBLI.salud.ok === false) for (const p of PUBLI.salud.problemas || []) avisos.push('Publicaciones: ' + p.que + ' → ' + p.arreglo);
 { const jp = (previo?.apps || []).find(x => x.juego)?.juego; if (jp?.versiones && !Object.values(APPS).some(a => a.juego)) app('Carrera en Miniatura').juego = jp; } // si esta vuelta no leyó los contadores
-const datos = { v: 2, publicaciones: PUBLI, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, publicidadWeb: Object.values(PUBWEB), apps: Object.values(APPS).sort((a, b) => ((b.ganMes || 0) + (b.ganWebMes || 0)) - ((a.ganMes || 0) + (a.ganWebMes || 0)) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
+const datos = { v: 2, publicaciones: PUBLI, pedidos3d: PED3D, proyectos: F.proyectos || [], ingresos: INGRESOS, cults: CULTS, publicidadWeb: Object.values(PUBWEB), apps: Object.values(APPS).sort((a, b) => ((b.ganMes || 0) + (b.ganWebMes || 0)) - ((a.ganMes || 0) + (a.ganWebMes || 0)) || (b.instalaciones || b.descargasMin || 0) - (a.instalaciones || a.descargasMin || 0)), actualizado: new Date().toISOString(), plata: PLATA, descargas, avisos, secciones, errores, historial: hist, clicsCrudos: CRUDOS, disparar: E.TABLERO_DISPARAR || null, promoListo: botonPromo === 'listo', cultsProximo, cultsPCvisto };
 fs.writeFileSync(SALIDA, JSON.stringify(await cifrar(K, datos)));
 // PasaLED versión web: cuando la app aparece en Google Play, la página de descarga (pasaled/) pasa a mostrar el botón de Play.
 try {
