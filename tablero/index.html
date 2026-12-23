@@ -488,6 +488,7 @@ function fichaProyecto(p) {
 const P3_E = ['📝 Borrador', '⏳ Pendiente de Respuesta', '📨 Enviado al Cliente', '✅ Aprobado / Ganado', '⚙️ En Producción', '📦 Listo para Entrega', '🤝 Entregado y Cobrado', '❌ Caído / Rechazado'];
 const P3_OK = '🤝 Entregado y Cobrado', P3_NO = '❌ Caído / Rechazado', p3Est = e => /Cobrado/.test(e) ? 'cobrado' : /Caído/.test(e) ? 'caido' : 'abierto';
 const p3Def = { id: '', que: '', cant: '', col: '', mat: ['PLA'], nota: '', costos: {}, dis: '', mar: '100', cli: '', wa: '', taller: '', iva: false, est: P3_E[0], links: [], nro: '', cots: [] };
+const P3_DIAS = 20, P3_COLCHON = 7; // plazo base al cliente y margen sobre lo que tarda la granja (Emanuel, 23/12/2026)
 const p3Copia = o => JSON.parse(JSON.stringify(o));
 let P3F = (() => { try { return { ...p3Copia(p3Def), ...JSON.parse(LS.get('tablero-pedido3d') || '{}') }; } catch (e) { return p3Copia(p3Def); } })();
 let P3S = null, P3ERR = '', P3PIDE = false;
@@ -521,14 +522,23 @@ async function p3Guardar(cambio, aviso) {
   } catch (e) { avisar('No se guardó', 'Probá de nuevo: ' + esc(e.message), true, 8); return false; }
 }
 function p3Datos(D) {
-  const Q = D.pedidos3d, S = P3S || { estados: {}, pedidos: {} };
+  let Q = D.pedidos3d; const S = P3S || { estados: {}, pedidos: {} };
   const pres = Q.presupuestos.map(b => { const o = S.estados[b.id], e = o && o.t > Q.cuando ? o.e : b.estTxt; return { ...b, estTxt: e, est: p3Est(e) }; });
   const ped = Object.values({ ...Object.fromEntries((Q.pedidos || []).map(p => [p.id, p])), ...S.pedidos }).map(p => ({ ...p3Copia(p3Def), ...p, est3: p3Est(p.est) }));
+  // Todo cliente de un pedido o presupuesto entra solo en la lista si no estaba (se compara por WhatsApp o por nombre).
+  const lista = Q.clientes.slice(), nom = t => String(t || '').trim().toLowerCase(), esta = (n, w) => lista.some(c => (w && p3Tel(c.wa) === w) || nom(n) === nom(c.n) || nom(n).startsWith(nom(c.n) + ' ('));
+  [...pres, ...ped].sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0).forEach(p => { const n = String(p.cli || '').trim(), w = p3Tel(p.wa); if (n && !esta(n, w)) lista.push({ n, emp: '', wa: w, nota: '' }); });
+  Q = { ...Q, clientes: lista };
   return { Q, pres, ped };
 }
 // El precio del taller: lo que Emanuel puso a mano o, si no, la cotización más barata de cada material.
 const p3Mejor = (f, m) => (f.cots || []).filter(c => c.est !== 'no' && p3Num((c.precios || {})[m]) > 0).sort((a, b) => p3Num(a.precios[m]) - p3Num(b.precios[m]) || (+a.dias || 999) - (+b.dias || 999))[0];
 const p3Costo = (f, m) => p3Num((f.costos || {})[m]) || p3Num(p3Mejor(f, m)?.precios[m]);
+// Plazo al cliente: 20 días. Si la granja más barata tarda mucho no se duplica: se suma el margen y se avisa para analizarlo. `entrega` (días) en el pedido manda sobre todo.
+function p3Plazo(f) {
+  const g = Math.max(0, ...f.mat.map(m => +p3Mejor(f, m)?.dias || 0)), largo = g + P3_COLCHON > P3_DIAS, dias = p3Num(f.entrega) || Math.max(P3_DIAS, g ? g + P3_COLCHON : 0);
+  return { g, dias, revisar: largo && !p3Num(f.entrega), txt: `${dias} días desde el anticipo. Si lo terminamos antes, te lo entregamos antes.` };
+}
 // Cuentas de un pedido: una opción por material con precio cargado (o solo el diseño).
 function p3Calc(f) {
   const cant = Math.max(1, p3Num(f.cant)), dis = p3Num(f.dis), mar = p3Num(f.mar);
@@ -566,8 +576,8 @@ function p3Vista(D) {
   const caja = (k, cli, det, total, fecha, dentro, est) => { const a = p3Est(est) === 'abierto'; return `<div class="p3b"><details data-p3d="${esc(k)}"${P3AB.has(k) ? ' open' : ''}><summary><span class="n">${esc(cli)}<small>${esc(det)}</small></span><span class="v">${total}<small>${fd(fecha)}</small></span></summary><div>${dentro}${a ? '' : p3Bot(k, est)}</div></details>${a ? p3Bot(k, est) : ''}</div>`; };
   const filaB = b => caja('b:' + b.id, b.cli, b.items.map(i => i.cant + ' × ' + i.d).join(' · ') || 'Sin detalle', b.total ? ars(b.total) : 'Sin precio', b.fecha, `${p3Link(wa(b.cli))}${b.items.map(i => `<div class="fila sub"><span class="n">${i.cant} × ${esc(i.d)}${i.mat ? ` <span class="chip">${esc(i.mat)}</span>` : ''}</span><span class="v">${i.sub ? ars(i.sub) : '—'}</span><span class="x"><span>${i.cu ? esc(i.taller) + ' a ' + ars(i.cu) + ' c/u' : i.dis ? 'Diseño propio' : 'Falta el precio del taller'}</span>${i.cot.length > 1 ? `<span>Cotizaron: ${i.cot.map(c => esc(c.t) + ' ' + ars(c.c)).join(' · ')}</span>` : ''}</span></div>`).join('')}${b.taller && b.total ? `<div class="cuando">Costo de impresión ${ars(b.taller)} · te queda ${ars(b.total - b.taller)}</div>` : ''}`, b.estTxt);
   const filaP = p => {
-    const c = p3Calc(p), a = p.est3 === 'abierto', k = 'p:' + p.id;
-    const cuerpo = `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'} ${p3Link(p.wa)}</div>${p3Carrera(p)}${c.ops.length ? `<h3>Para el cliente</h3>${p3Ops(p, c)}` : ''}<div class="p3bot">${c.ops.length ? `<button type="button" class="oro" data-p3a="pdfde" data-k="${esc(p.id)}">📄 Presupuesto PDF</button>` : ''}<button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Cambiar</button></div>`;
+    const c = p3Calc(p), pl = p3Plazo(p), a = p.est3 === 'abierto', k = 'p:' + p.id;
+    const cuerpo = `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'} ${p3Link(p.wa)}</div>${p3Carrera(p)}${c.ops.length ? `<h3>Para el cliente</h3>${p3Ops(p, c)}<div class="cuando">🚚 Entrega en ${pl.dias} días${pl.g ? ` · la granja tarda ${pl.g}` : ''}</div>${pl.revisar ? `<div class="aviso">⚠️ <span>La granja tarda ${pl.g} días. Hay que analizar el plazo antes de mandar el presupuesto.</span></div>` : ''}` : ''}<div class="p3bot">${c.ops.length ? `<button type="button" class="oro" data-p3a="pdfde" data-k="${esc(p.id)}">📄 Presupuesto PDF</button>` : ''}<button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Cambiar</button></div>`;
     if (!a) return caja(k, p.cli || 'Sin cliente', (p.cant ? p.cant + ' × ' : '') + p.que, c.ops.length === 1 ? ars(c.ops[0].total) : '—', p.fecha, cuerpo, p.est);
     return `<div class="p3p"><b>${esc(p.cli || 'Sin cliente')}</b><div class="cli">${esc((p.cant ? p.cant + ' × ' : '') + p.que)}</div>${cuerpo}${p3Bot(k, p.est)}</div>`;
   };
@@ -629,7 +639,7 @@ async function p3Pdf(btn) {
       letra('bold', 11, '#ffffff'); const t = `TOTAL: ${pesos(o.total + iva)}`, w = d.getTextWidth(t) + 8; d.setFillColor('#27ae60'); d.rect(D2 - w, y, w, 8, 'F'); d.text(t, D2 - 4, y + 5.6, der); y += 17;
     });
     if (y > 184) { d.addPage(); y = 20; } else y = 186;
-    d.setDrawColor('#ecf0f1'); d.line(M, y, D2, y); letra('bold', 7, '#7f8c8d'); d.text('CONDICIONES COMERCIALES', M, y + 5); letra('normal', 8); d.text(d.splitTextToSize(`Validez: ${C.validez || '-'} | Pago: ${C.pago || '-'} | Entrega: ${C.entrega || '-'}`, W - 2 * M), M, y + 10);
+    d.setDrawColor('#ecf0f1'); d.line(M, y, D2, y); letra('bold', 7, '#7f8c8d'); d.text('CONDICIONES COMERCIALES', M, y + 5); letra('normal', 8); d.text(d.splitTextToSize(`Validez: ${C.validez || '-'} | Pago: ${C.pago || '-'} | Entrega: ${p3Plazo(f).txt}`, W - 2 * M), M, y + 10);
     const nom = `Presupuesto_${f.nro}_VikingZone.pdf`, arch = new File([d.output('blob')], nom, { type: 'application/pdf' });
     if (/Android|iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [arch] })) { try { await navigator.share({ files: [arch], title: 'Presupuesto' }); } catch (e) { if (e.name !== 'AbortError') d.save(nom); } } else d.save(nom);
     await p3GuardarPedido(); // guarda el número junto con el pedido
@@ -638,7 +648,7 @@ async function p3Pdf(btn) {
 document.addEventListener('input', e => {
   const k = e.target.dataset?.p3; if (!k) return; const v = e.target.value;
   if (k.startsWith('costo:')) (P3F.costos ||= {})[k.slice(6)] = v; else P3F[k] = v;
-  if (k === 'cli') { const c = ULT?.pedidos3d.clientes.find(c => c.n === v), w = document.querySelector('[data-p3=wa]'); if (c?.wa && w) P3F.wa = w.value = c.wa; }
+  if (k === 'cli') { const c = (ULT?.pedidos3d ? p3Datos(ULT).Q.clientes : []).find(c => c.n === v), w = document.querySelector('[data-p3=wa]'); if (c?.wa && w) P3F.wa = w.value = c.wa; }
   p3Refrescar();
 });
 document.addEventListener('change', e => {
