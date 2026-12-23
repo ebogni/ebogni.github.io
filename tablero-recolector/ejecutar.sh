@@ -8,6 +8,8 @@ L=ultimo.ok; P=refrescar.pedido
 # Clave nueva del tablero (la dejó nueva-clave.php): recifrar todo y seguir con la clave nueva.
 if [ -f clave.nueva ]; then exec 9>corriendo.lock; flock -w 600 9 || exit 0; echo "== $(date '+%F %T') cambio de clave" >> registro.txt
   TABLERO_DIR="$HOME/domains/vikingzone.app/public_html/tablero" "$HOME/node/bin/node" --env-file=.env cambiar-clave.mjs >> registro.txt 2>&1; rm -f clave.nueva; flock -u 9; fi
+# Pedidos 3D: vence y da por caídos los presupuestos sin respuesta (sin IA). Una vez por hora.
+if [ "$(date +%M)" = 07 ]; then php pedidos3d-vencer.php >> registro.txt 2>&1; fi
 if [ -f "$P" ] || [ ! -f "$L" ] || [ $(( $(date +%s) - $(stat -c %Y "$L") )) -ge 600 ]; then
   exec 9>corriendo.lock; flock -n 9 || exit 0
   F=$(cat "$P" 2>/dev/null); rm -f "$P"

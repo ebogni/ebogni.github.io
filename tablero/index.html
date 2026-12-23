@@ -566,6 +566,20 @@ function p3Fama(ped, t) {
 const p3Cotiz = (f, m) => (f.cots || []).filter(c => c.est !== 'no').map(c => p3Num((c.precios || {})[m])).filter(n => n > 0).sort((a, b) => a - b);
 const p3Medio = (f, m) => { const L = p3Cotiz(f, m), i = L.length >> 1; return p3Num((f.costos || {})[m]) || (L.length % 2 ? L[i] : (L[i - 1] + L[i]) / 2) || 0; };
 const p3Pocas = f => (f.cots || []).length && !f.fijo ? f.mat.filter(m => !p3Num((f.costos || {})[m])).map(m => [m, p3Cotiz(f, m).length]).filter(x => x[1] < 4) : [];
+// Vida del presupuesto (Emanuel, 23/12/2026): sin respuesta vence a los 7 días y cae a los 15. Lo cambia solo el servidor (tablero-recolector/pedidos3d-vencer.php); acá se muestra. Mismas cuentas en los dos lados.
+function p3Vida(p) {
+  if (!p.enviado || !/Enviado|Pendiente|Caído/.test(p.est || '')) return null;
+  const T = x => Date.parse(x || '') || 0, ref = Math.max(T(p.enviado), T(p.contesto)), D = 864e5, vence = T(p.vence) || ref + 7 * D, cae = T(p.cae) || ref + 15 * D, f = t => fd(new Date(t - 3 * 36e5).toISOString()).slice(0, 5);
+  return { hace: Math.floor((Date.now() - T(p.enviado)) / D), vencido: Date.now() >= vence, vence: f(vence), cae: f(cae), caido: /Caído/.test(p.est) };
+}
+const p3Nom = c => (String(c || '').match(/\(([^)\s]+)/)?.[1] || String(c || '').trim().split(/\s+/)[0] || '');
+function p3VidaHtml(p, k) {
+  const v = p3Vida(p); if (!v) return '';
+  const que = String(p.que || '').charAt(0).toLowerCase() + String(p.que || '').slice(1);
+  if (v.caido) { const G = (p.cots || []).filter(c => c.paso && c.est !== 'no' && c.wa); return p.cayo && G.length ? `<div class="cuando">Avisales a las granjas que esta vez no salió:</div><div class="p3tall">${G.map(c => `<a href="${esc(p3Wa(c.wa, `Hola! Te aviso que lo de ${p.cant ? p.cant + ' × ' : ''}${que.replace(/ con (el )?logo.*$/i, '')} esta vez no salió. Gracias por el presupuesto, te tengo en cuenta para el próximo!`))}" target="_blank" rel="noopener">💬 ${esc(c.t)}</a>`).join('')}</div>` : ''; }
+  const viejo = p.cayo ? '<div class="aviso">⚠️ <span>Este pedido estuvo caído. Pedí precio de nuevo a las granjas antes de confirmarlo.</span></div>' : '';
+  return `${viejo}<div class="${v.vencido ? 'aviso' : 'cuando'}">${v.vencido ? '⏰ <span>Presupuesto vencido. ' : '📨 '}Enviado ${v.hace < 1 ? 'hoy' : v.hace === 1 ? 'hace 1 día' : 'hace ' + v.hace + ' días'}${v.vencido ? '' : ' · vence el ' + v.vence} · si no contesta, cae el ${v.cae}${v.vencido ? '</span>' : ''}</div><div class="p3bot">${v.vencido && p.wa ? `<a class="web" href="${esc(p3Wa(p.wa, `Hola ${p3Nom(p.cli)}! ¿Cómo va? Te escribo por el presupuesto de ${p.cant ? p.cant + ' × ' : ''}${que}. ¿Te sigue interesando? Cualquier cosa lo vemos.`))}" target="_blank" rel="noopener">💬 Preguntarle si sigue</a>` : ''}<button type="button" data-p3a="contesto" data-k="${esc(p.id)}">🙋 Contestó, dale más tiempo</button></div>`;
+}
 // `fijo` (precio por unidad de cada material): se guarda al sacar el PDF. Desde ahí el precio del cliente no se mueve; si cambia la granja, cambia la ganancia (Emanuel, 23/12/2026).
 function p3Calc(f) {
   const cant = Math.max(1, p3Num(f.cant)), dis = p3Num(f.dis), mar = p3Num(f.mar);
@@ -604,7 +618,7 @@ function p3Vista(D) {
   const filaB = b => caja('b:' + b.id, b.cli, b.items.map(i => i.cant + ' × ' + i.d).join(' · ') || 'Sin detalle', b.total ? ars(b.total) : 'Sin precio', b.fecha, `${p3Link(wa(b.cli))}${b.items.map(i => `<div class="fila sub"><span class="n">${i.cant} × ${esc(i.d)}${i.mat ? ` <span class="chip">${esc(i.mat)}</span>` : ''}</span><span class="v">${i.sub ? ars(i.sub) : '—'}</span><span class="x"><span>${i.cu ? esc(i.taller) + ' a ' + ars(i.cu) + ' c/u' : i.dis ? 'Diseño propio' : 'Falta el precio del taller'}</span>${i.cot.length > 1 ? `<span>Cotizaron: ${i.cot.map(c => esc(c.t) + ' ' + ars(c.c)).join(' · ')}</span>` : ''}</span></div>`).join('')}${b.taller && b.total ? `<div class="cuando">Costo de impresión ${ars(b.taller)} · te queda ${ars(b.total - b.taller)}</div>` : ''}`, b.estTxt);
   const filaP = p => {
     const c = p3Calc(p), pl = p3Plazo(p, ped), a = p.est3 === 'abierto', k = 'p:' + p.id;
-    const cuerpo = `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'} ${p3Link(p.wa)}</div>${p3Carrera(p)}${c.ops.length ? `<h3>Para el cliente</h3>${p3Ops(p, c)}${p3Pocas(p).length && c.ops.length ? `<div class="aviso">⚠️ <span>Hay pocas cotizaciones (${p3Pocas(p).map(x => x[0] + ': ' + x[1]).join(', ')}). Conviene esperar a tener 4 antes de mandar el presupuesto.</span></div>` : ''}<div class="cuando">🚚 Entrega en ${pl.dias} días${pl.g ? ` · la granja tarda ${pl.g}` : ''}</div>${pl.revisar ? `<div class="aviso">⚠️ <span>La granja tarda ${pl.g} días. Hay que analizar el plazo antes de mandar el presupuesto.</span></div>` : ''}` : ''}<div class="p3bot">${c.ops.length ? `<button type="button" class="oro" data-p3a="pdfde" data-k="${esc(p.id)}">📄 Presupuesto PDF</button>` : ''}${p.fijo ? `<button type="button" data-p3a="soltar" data-k="${esc(p.id)}">🔓 Recalcular precio</button>` : ''}<button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Cambiar</button></div>`;
+    const cuerpo = `<div class="cuando">${esc([p.col, p.mat.join(' o '), p.nota].filter(Boolean).join(' · ')) || 'Sin detalle'} ${p3Link(p.wa)}</div>${p3VidaHtml(p, k)}${p3Carrera(p)}${c.ops.length ? `<h3>Para el cliente</h3>${p3Ops(p, c)}${p3Pocas(p).length && c.ops.length ? `<div class="aviso">⚠️ <span>Hay pocas cotizaciones (${p3Pocas(p).map(x => x[0] + ': ' + x[1]).join(', ')}). Conviene esperar a tener 4 antes de mandar el presupuesto.</span></div>` : ''}<div class="cuando">🚚 Entrega en ${pl.dias} días${pl.g ? ` · la granja tarda ${pl.g}` : ''}</div>${pl.revisar ? `<div class="aviso">⚠️ <span>La granja tarda ${pl.g} días. Hay que analizar el plazo antes de mandar el presupuesto.</span></div>` : ''}` : ''}<div class="p3bot">${c.ops.length ? `<button type="button" class="oro" data-p3a="pdfde" data-k="${esc(p.id)}">📄 Presupuesto PDF</button>` : ''}${p.fijo ? `<button type="button" data-p3a="soltar" data-k="${esc(p.id)}">🔓 Recalcular precio</button>` : ''}<button type="button" data-p3a="abrir" data-k="${esc(p.id)}">✏️ Cambiar</button></div>`;
     if (!a) return caja(k, p.cli || 'Sin cliente', (p.cant ? p.cant + ' × ' : '') + p.que, c.ops.length === 1 ? ars(c.ops[0].total) : '—', p.fecha, cuerpo, p.est);
     return `<div class="p3p"><b>${esc(p.cli || 'Sin cliente')}</b><div class="cli">${esc((p.cant ? p.cant + ' × ' : '') + p.que)}</div>${cuerpo}${p3Bot(k, p.est)}</div>`;
   };
@@ -626,17 +640,18 @@ function p3Refrescar() {
   const ab = c.querySelector('details')?.open, [m, t] = p3Salida(ULT); c.innerHTML = m; $('p3cta').innerHTML = t;
   if (ab && c.querySelector('details')) c.querySelector('details').open = true;
 }
+const p3Reloj = q => { q.contesto = new Date().toISOString(); delete q.vence; delete q.cae; delete q.vencido; };
 async function p3Pasar(k, est) {
   const tipo = k[0], id = k.slice(2), p = tipo === 'p' ? p3Datos(ULT).ped.find(x => x.id === id) : null;
   if (tipo === 'p' && !p) return false;
-  return p3Guardar(s => { if (tipo === 'b') s.estados[id] = { e: est, t: new Date().toISOString() }; else { const q = { ...p, ...(s.pedidos[id] || {}), est }; delete q.est3; s.pedidos[id] = q; } }, 'Quedó en: ' + est);
+  return p3Guardar(s => { if (tipo === 'b') s.estados[id] = { e: est, t: new Date().toISOString() }; else { const q = { ...p, ...(s.pedidos[id] || {}), est }; delete q.est3; if (est === P3_E[1] && q.enviado) p3Reloj(q); s.pedidos[id] = q; } }, 'Quedó en: ' + est);
 }
-async function p3GuardarPedido() {
+async function p3GuardarPedido(mas) {
   if (!P3F.que.trim()) { avisar('Falta un dato', 'Escribí qué hay que imprimir.', true, 5); return false; }
   const id = P3F.id || 'p' + Date.now().toString(36), f = { ...p3Copia(P3F), id, wa: p3Tel(P3F.wa) }, viejo = p3Datos(ULT).ped.find(x => x.id === id);
   f.fecha = viejo?.fecha || new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); f.est = viejo?.est || P3_E[0]; delete f.est3;
-  P3F = p3Copia(f); p3Memo();
-  return p3Guardar(s => { s.pedidos[id] = f; }, f.que);
+  Object.assign(f, mas || {}); P3F = p3Copia(f); p3Memo();
+  return p3Guardar(s => { const g = s.pedidos[id] || {}, q = { ...g, ...f }; for (const c of ['cots', 'contesto', 'cayo', 'vencido', 'vence', 'cae', 'enviado', 'fijo']) if (!(mas && c in mas)) { if (c in g) q[c] = g[c]; else if (viejo) delete q[c]; } if (!(mas && mas.est) && g.est) q.est = g.est; s.pedidos[id] = q; }, f.que); // el formulario puede estar viejo: precios, fechas y estado los manda lo guardado
 }
 // Presupuesto A5 con el mismo formato que el del Gestor 3D.
 async function p3Pdf(btn) {
@@ -669,8 +684,8 @@ async function p3Pdf(btn) {
     d.setDrawColor('#ecf0f1'); d.line(M, y, D2, y); letra('bold', 7, '#7f8c8d'); d.text('CONDICIONES COMERCIALES', M, y + 5); letra('normal', 8); d.text(d.splitTextToSize(`Validez: ${C.validez || '-'} | Pago: ${C.pago || '-'} | Entrega: ${p3Plazo(f).txt}`, W - 2 * M), M, y + 10);
     const nom = `Presupuesto_${f.nro}_VikingZone.pdf`, arch = new File([d.output('blob')], nom, { type: 'application/pdf' });
     if (/Android|iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [arch] })) { try { await navigator.share({ files: [arch], title: 'Presupuesto' }); } catch (e) { if (e.name !== 'AbortError') d.save(nom); } } else d.save(nom);
-    f.fijo = Object.fromEntries(c.ops.filter(o => o.m).map(o => [o.m, String(o.u)])); // lo presentado queda fijo
-    await p3GuardarPedido(); // guarda el número junto con el pedido
+    const h = new Date().toISOString(), nuevo = /Borrador|Pendiente|Enviado/.test(f.est || '') || !f.est; // al sacar el PDF: precio fijo, queda como enviado y arranca la cuenta
+    await p3GuardarPedido({ fijo: Object.fromEntries(c.ops.filter(o => o.m).map(o => [o.m, String(o.u)])), ...(nuevo ? { est: P3_E[2], enviado: h, contesto: '', vence: '', cae: '', vencido: '', cayo: '' } : {}) });
   } catch (e) { avisar('No salió el PDF', e.message, true, 8); } finally { btn.disabled = false; }
 }
 document.addEventListener('input', e => {
@@ -689,6 +704,7 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-p3a]'); if (!a) return; const q = a.dataset.p3a, k = a.dataset.k;
   if (q === 'ok' || q === 'no') { a.disabled = true; if (!await p3Pasar(k, q === 'ok' ? P3_OK : P3_NO)) a.disabled = false; }
   else if (q === 'volver') p3Pasar(k, P3_E[1]);
+  else if (q === 'contesto') p3Guardar(s => { if (s.pedidos[k]) { p3Reloj(s.pedidos[k]); delete s.pedidos[k].cayo; } }, 'Arranca de nuevo la cuenta');
   else if (q === 'soltar') { if (P3F.id === k) { delete P3F.fijo; p3Memo(); } p3Guardar(s => { if (s.pedidos[k]) delete s.pedidos[k].fijo; }, 'El precio se recalcula'); }
   else if (q === 'abrir' || q === 'pdfde') { const p = p3Datos(ULT).ped.find(x => x.id === k); if (p) { P3F = p3Copia(p); delete P3F.est3; p3Memo(); if (q === 'pdfde') return p3Pdf(a); P3AB.add('form'); pintar(ULT); $('p3form').scrollIntoView({ behavior: 'smooth' }); } }
   else if (q === 'nuevo') { P3F = p3Copia(p3Def); p3Memo(); P3AB.delete('form'); pintar(ULT); }
