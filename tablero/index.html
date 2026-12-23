@@ -1056,6 +1056,7 @@ document.addEventListener('click', e => { // leyenda de los gráficos de líneas
 // ⚙️ Configuración: claves para la PC. Se cifran con la llave pública de la PC (RSA-OAEP) y se firman con la llave del tablero.
 // Regla de Emanuel (19/12/2026): cada clave nueva se agrega ARRIBA de todo, y al mostrarlas van primero las que faltan cargar.
 const CLAVES_PC = [
+  ['EXHALE_TURNOS_ADMIN', 'Exhale · Clave del administrador de la agenda de turnos', 'La que elegiste con el link de un solo uso (vikingzone.app/exhale/turnos/?reset=…). Se guarda acá para no perderla; ojo que Chrome intenta poner la del tablero en todo vikingzone.app'],
   ['BUFFER_API_KEY', 'TikTok · Clave de la API de Buffer (publica los videos en TikTok)', 'publish.buffer.com/settings/api (con la cuenta de Buffer donde conectaste el TikTok) → crear una clave nueva → copiarla. Con esto la PC publica sola en TikTok'],
   ['CLAUDE_AUTO_TOKEN', 'Claude en el auto · Token del bot de Telegram', 'En Telegram: @BotFather → /mybots → el bot de Claude en el auto → API Token. Es otro bot, no el de la promoción'],
   ['TELEGRAM_TOKEN', 'Token del bot de Telegram', 'En Telegram: @BotFather → /mybots → tu bot → API Token'],
