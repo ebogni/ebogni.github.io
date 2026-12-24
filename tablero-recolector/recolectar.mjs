@@ -52,12 +52,14 @@ async function sugerencias() {
   // "Ya lo hice" del tablero (tablero/hecho.php): las sugerencias marcadas quedan en sugerencias-hechas.json y no se muestran más.
   let hechas = []; try { hechas = JSON.parse(fs.readFileSync(DIR + 'sugerencias-hechas.json', 'utf8')); } catch (e) { }
   const idSug = f => createHash('sha1').update(v(f, iF) + '|' + v(f, iM)).digest('hex').slice(0, 12);
+  // Vacías, un número suelto o la misma letra repetida (bots o toques sin querer) no se muestran ni cuentan: hacen falta 3 letras o números distintos (24/12/2026)
+  for (let i = filas.length - 1; i >= 0; i--) if (new Set(v(filas[i], iM).toLowerCase().match(/[\p{L}\p{N}]/gu) || []).size < 3) filas.splice(i, 1);
   const pend = filas.filter(f => !hechas.includes(idSug(f)));
   const items = pend.slice().reverse().slice(0, 8).map(f => ({ hecho: idSug(f),
     nombre: (/error|falla|bug/i.test(v(f, iT)) ? '🐞 ' : '💡 ') + [v(f, iA) || 'App', v(f, iT)].filter(Boolean).join(' · '), valor: v(f, iF).split(' ')[0] || '—',
     detalle: v(f, iM) + (v(f, iV) ? ` · v${v(f, iV)}` : '') + (v(f, iC) ? ` · contacto: ${v(f, iC)}` : '') }));
   const antes = previo?.secciones?.find(x => x.id === 'sugerencias')?.total;
-  const nuevas = antes != null ? filas.length - antes : 0;
+  const nuevas = antes != null ? Math.max(0, filas.length - antes) : 0;
   if (!items.length) items.push(filas.length ? { nombre: 'Nada pendiente', valor: '✓', detalle: `Las ${filas.length} sugerencias que llegaron ya están marcadas como hechas`, estado: 'bien' } : { nombre: 'Todavía no llegó ninguna', valor: '0', detalle: 'Se mandan desde Ajustes → Sugerencias de cada app', estado: 'espera' });
   return { id: 'sugerencias', titulo: 'Sugerencias de las apps', icono: '💡', items, total: filas.length, nuevas, link: 'https://docs.google.com/spreadsheets/d/' + PLANILLA_SUG };
 }
