@@ -209,13 +209,12 @@ async function adsense() {
   } catch (e) { console.log('AdSense por app: ' + e.message); }
   return seccionRed(id, armarRed(id, filas.map(x => ({ fecha: x.DATE, gan: +x.ESTIMATED_EARNINGS || 0, imp: +x.IMPRESSIONS || 0 })), extra));
 }
-// Playgama Ad: su servidor solo acepta programas de una computadora. La PC baja las ganancias una vez por día
-// (04 - Herramientas\Anuncios web\playgama_ad.py, trabajo playgama-ad) y deja playgamaad-pc.json en esta carpeta privada.
+// Playgama Ad: lo trae el servidor cada 6 horas, sin la PC (~/vz-programados/traer-directo.php, 29/12/2026) y deja playgamaad-pc.json en esta carpeta privada.
 async function playgamaAd() {
   const id = 'playgamaad'; let j = null; try { j = JSON.parse(fs.readFileSync(DIR + 'playgamaad-pc.json', 'utf8').replace(/^\uFEFF/, '')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (!j) { PUBWEB[id] = baseRed(id); return seccionRed(id, PUBWEB[id]); }
   const dd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) : '—', extra = { nota: `Datos hasta el ${dd(j.hasta)}: Playgama los publica con 1 o 2 días de atraso` };
-  const vieja = (Date.now() - new Date(j.cuando)) / 864e5; if (vieja > 3) { extra.estado = `La PC no trae datos hace ${Math.floor(vieja)} días`; extra.estadoTipo = 'alerta'; }
+  const vieja = (Date.now() - new Date(j.cuando)) / 864e5; if (vieja > 3) { extra.estado = `Sin datos nuevos hace ${Math.floor(vieja)} días`; extra.estadoTipo = 'alerta'; }
   const r = armarRed(id, Object.entries(j.dias || {}).map(([fecha, v]) => ({ fecha, gan: v.gan, imp: v.imp })), extra);
   if (!extra.estado && !r.saldo) r.estadoTipo = 'espera';
   const s = seccionRed(id, r); s.cuando = { hasta: j.hasta || 'instante', nota: 'Playgama informa con 1 o 2 días de atraso' }; return s;
@@ -278,10 +277,10 @@ async function cults() {
     if (j.errors) throw new Error(j.errors.map(e => e.message).join('; ').slice(0, 200));
     return j.data.myself;
   };
-  // Cults3D bloquea al servidor (IP de Hostinger, "Access Denied") desde nov 2026: la PC de Emanuel le pregunta cada 2 h y manda
+  // Cults3D lo trae el servidor cada 2 h (~/vz-programados/traer-directo.php, 29/12/2026). En nov 2026 lo bloqueaba: si vuelve a pasar, la PC de Emanuel manda
   // lo crudo a tablero/cults-pc.php (firmado con la misma llave de Cults), que lo deja en cults-pc.json. Si está fresco, se usa eso.
   let pc = null; try { const st = fs.statSync(DIR + 'cults-pc.json'); if (Date.now() - st.mtimeMs < 8 * 3600e3) pc = JSON.parse(fs.readFileSync(DIR + 'cults-pc.json', 'utf8')); } catch (e) { }
-  if (pc && pc.yo && pc.modelos && pc.ventas) return armarCults(pc.yo, pc.modelos, pc.ventas, pc.cuando);
+  if (pc && pc.yo && pc.modelos && pc.ventas) return armarCults(pc.yo, pc.modelos, pc.ventas, pc.origen === 'servidor' ? null : pc.cuando);
   const yo = await pedir(`{ myself { user { nick creationsCount followersCount url } activityNotificationsBatch(limit: 60) { results { activity { verb createdAt actor { nick url } target { ... on Creation { name(locale: ES) url } } } } } } }`);
   // Modelos (descargas, vistas, me gusta) y ventas, de a 100.
   const modelos = [], ventas = [];
