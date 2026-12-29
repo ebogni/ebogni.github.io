@@ -103,6 +103,7 @@ async function play() {
     if (a.web || F.web?.[a.nombre]) { a.web = a.web || F.web[a.nombre]; app(a.nombre).web = a.web; const ult = items[items.length - 1]; if (ult && ult.nombre === a.nombre) ult.web = a.web; } // 🌐 versión web, si tiene
   }
   TOKG = tok;
+for (const [n, L] of Object.entries(F.enlacesApps || {})) app(n).enlaces = L; // 🔗 para acordarse: fuentes.json > enlacesApps {app: [{n, url}]} (29/12/2026)
 for (const [n, u] of Object.entries(F.web || {})) app(n).web = u; // 🌐 versiones web (fuentes.json > web)
   const fechas = Object.values(APPS).map(a => a.datoDel).filter(Boolean).sort();
   if (errIns) items.push({ nombre: 'Instalaciones exactas', valor: 'Sin permiso', detalle: errIns, estado: 'espera' });
