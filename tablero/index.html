@@ -1103,21 +1103,24 @@ async function verConf() {
 }
 // Después de guardar una clave, el tablero se fija solo cada 10 s si la PC ya la recibió (y la probó), sin reabrir ⚙️.
 async function seguirClave(n) {
+  const antes = (window.clavesEst || {})[n + '_error'];   // un error viejo no cuenta como respuesta a la clave nueva
   for (let i = 0; i < 24; i++) {
     await new Promise(r => setTimeout(r, 10000));
     if ($('conf').hidden) return;
     const est = await pintarConf(); const cl = (est && est.claves) || {};
-    if (cl[n + '_error']) { avisar('Hay un problema con la clave', esc(cl[n + '_error']), true, 12); return; }
+    if (cl[n + '_error'] && cl[n + '_error'] !== antes) { avisar('Hay un problema con la clave', 'Fijate el detalle en ese casillero.', true, 12); return; }
     if (cl[n] && cl[n] !== 'cargada antes' && (Date.now() - aFecha(cl[n])) < 15 * 60000) { avisar('✓ Clave recibida', esc(cl[n]), false, 10); return; }
   }
 }
 function aFecha(t) { const m = /(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/.exec(t || ''); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; }
 async function pintarConf() {
   let est = {}; try { est = await (await fetch('claves-pc-estado.json?' + Date.now(), { cache: 'no-store' })).json(); } catch (e) { }
-  const cl = est.claves || {};
-  const orden = [...CLAVES_PC].sort((a, b) => (cl[a[0]] ? 1 : 0) - (cl[b[0]] ? 1 : 0));   // estable: dentro de cada grupo queda el orden de la lista
-  $('confLista').innerHTML = orden.map(([n, t, d]) => `<div class="clave"><b>${t} ${cl[n] ? '<span class="ok">✓ cargada' + (cl[n] !== 'cargada antes' ? ' el ' + esc(cl[n]) : '') + '</span>' : '<span class="falta">· falta</span>'}</b><small>${d}</small>${cl[n + '_error'] ? '<br><small class="falta">' + esc(cl[n + '_error']) + '</small>' : ''}
-    <div class="fila2"><input type="password" autocomplete="off" placeholder="Pegala acá" data-n="${n}"><button data-g="${n}">Guardar</button></div></div>`).join('');
+  const cl = est.claves || {}; window.clavesEst = cl;
+  if ([...document.querySelectorAll('#confLista input')].some(i => i.value)) return est;   // hay una clave a medio cargar: no redibujar, que se borraría
+  const tit = x => esc(x).replace(/\[([A-Z_]+)\]/g, (m, k) => '«' + ((CLAVES_PC.find(c => c[0] === k) || [k, k])[1]) + '»');
+  const orden = [...CLAVES_PC].sort((a, b) => (cl[a[0]] && !cl[a[0] + '_error'] ? 1 : 0) - (cl[b[0]] && !cl[b[0] + '_error'] ? 1 : 0));   // estable: dentro de cada grupo queda el orden de la lista
+  $('confLista').innerHTML = orden.map(([n, t, d]) => `<div class="clave"><b>${t} ${cl[n + '_error'] ? '<span class="falta">· revisar</span>' : cl[n] ? '<span class="ok">✓ cargada' + (cl[n] !== 'cargada antes' ? ' el ' + esc(cl[n]) : '') + '</span>' : '<span class="falta">· falta</span>'}</b><small>${d}</small>${cl[n + '_error'] ? '<br><small class="falta">' + tit(cl[n + '_error']) + '</small>' : ''}
+    <div class="fila2"><input type="password" autocomplete="off" placeholder="Acá va: ${t.split(' (')[0]}" data-n="${n}"><button data-g="${n}">Guardar</button></div></div>`).join('');
   $('confPc').textContent = est.pc ? 'Tu PC se fijó por última vez el ' + est.pc + '.' : 'Tu PC todavía no se conectó (prendela y esperá un minuto).';
   return est;
 }
@@ -1126,6 +1129,14 @@ document.addEventListener('click', async e => {
   const g = e.target.closest('[data-g]'); if (!g) return;
   const n = g.dataset.g, inp = document.querySelector(`input[data-n="${n}"]`), v = inp.value.trim();
   if (!v) { inp.focus(); return; }
+  // Frenos (29/12/2026): la misma clave en dos casilleros no pasa, y para pisar una que ya está hay que tocar dos veces.
+  const nom = k => (CLAVES_PC.find(c => c[0] === k) || [k, k])[1];
+  const hu = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].join();
+  const usadas = window.clavesMandadas = window.clavesMandadas || {}, otra = Object.keys(usadas).find(k => k !== n && usadas[k] === hu);
+  if (otra) { inp.value = ''; avisar('Esa clave ya la usaste', 'Es la misma que pusiste en «' + esc(nom(otra)) + '». Acá va otra: no la mandé.', true, 15); return; }
+  const ya = (window.clavesEst || {});
+  if (ya[n] && !ya[n + '_error'] && g.dataset.seguro !== '1') { g.dataset.seguro = '1'; g.textContent = 'Sí, reemplazar'; avisar('Ojo: acá ya hay una clave', '«' + esc(nom(n)) + '» ya está cargada. Si querés cambiarla, tocá «Sí, reemplazar».', true, 15); return; }
+  delete g.dataset.seguro;
   g.disabled = true; g.textContent = 'Cifrando…';
   try {
     const pub = await (await fetch('pc-publica.json?' + Date.now(), { cache: 'no-store' })).json();
@@ -1138,7 +1149,7 @@ document.addEventListener('click', async e => {
     const f = [...new Uint8Array(await crypto.subtle.sign('HMAC', mk, new TextEncoder().encode(n + '|' + cif)))].map(x => x.toString(16).padStart(2, '0')).join('');
     const r = await fetch('claves-pc.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'nombre=' + n + '&cifrado=' + encodeURIComponent(cif) + '&firma=' + f });
     if (!r.ok) throw new Error('el servidor dijo ' + r.status);
-    inp.value = ''; g.textContent = '✓ Enviada'; avisar('Clave enviada', 'Tu PC la guarda y la prueba en un minuto o dos. Esta pantalla se actualiza sola.', false, 8); seguirClave(n);
+    usadas[n] = hu; inp.value = ''; g.textContent = '✓ Enviada'; avisar('Clave enviada', 'Tu PC la guarda y la prueba en un minuto o dos. Esta pantalla se actualiza sola.', false, 8); seguirClave(n);
   } catch (er) { g.disabled = false; g.textContent = 'Guardar'; avisar('No pude mandar la clave', er.message, true, 8); }
 });
 function avisar(titulo, texto, mal, seg) {
