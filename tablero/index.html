@@ -371,8 +371,8 @@ const ud = n => 'USD ' + Number(n).toLocaleString('es-AR');
 const fd = f => f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '';
 const baseN = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const mismaApp = (texto, nombre) => { const t = baseN(texto), n = baseN(nombre), corto = n.split(/[:(]/)[0].trim(); return t.includes(corto) || t.includes(corto.split(' ')[0] + ' ') && corto.split(' ')[0].length > 4; };
-const ICONO_APP = { carrera: '🏎️', truco: '🃏', filakot: '🧵', tatamigo: '🥋', pasaled: '💡', maestro: '🎓', automatch: '🚗', placago: '🪚', qprint: '🖨️', buraco: '🎴', profevik: '🎓', relojito: '⏳', bocon: '👄', bocon18: '👄', bichos: '🐞', karton: '📦' };
-const NOMBRE_APP = { carrera: 'Carrera en Miniatura', truco: 'Anotador de Truco', filakot: 'FilaKot 3D', tatamigo: 'TatamiGo', pasaled: 'PasaLED', automatch: 'AutoMatch', maestro: 'Profe Vik', placago: 'PlacaGo', profevik: 'Profe Vik', buraco: 'Buraco Loco', relojito: 'Relojito', bocon: '¡Bocón!', bocon18: '¡Bocón! +18', bichos: 'Bichos al Frasco', qprint: 'Qprint', karton: 'KARTón' };
+const ICONO_APP = { carrera: '🏎️', truco: '🃏', filakot: '🧵', tatamigo: '🥋', pasaled: '💡', maestro: '🎓', automatch: '🚗', placago: '🪚', qprint: '🖨️', buraco: '🎴', profevik: '🎓', relojito: '⏳', bocon: '👄', bocon18: '👄', bichos: '🐞', karton: '📦', pedigo: '🍕' };
+const NOMBRE_APP = { carrera: 'Carrera en Miniatura', truco: 'Anotador de Truco', filakot: 'FilaKot 3D', tatamigo: 'TatamiGo', pasaled: 'PasaLED', automatch: 'AutoMatch', maestro: 'Profe Vik', placago: 'PlacaGo', profevik: 'Profe Vik', buraco: 'Buraco Loco', relojito: 'Relojito', bocon: '¡Bocón!', bocon18: '¡Bocón! +18', bichos: 'Bichos al Frasco', qprint: 'Qprint', karton: 'KARTón', pedigo: 'PediGo' };
 const icApp = a => ICONO_APP[a.clave] || '📱';
 const idApp = a => 'app:' + (a.clave || baseN(a.nombre).replace(/\W+/g, '-'));
 // Serie del historial ({fecha: valor}) → [{fecha, n}] ordenada, últimos N días.
@@ -1076,6 +1076,8 @@ document.addEventListener('click', e => { // leyenda de los gráficos de líneas
 // ⚙️ Configuración: claves para la PC. Se cifran con la llave pública de la PC (RSA-OAEP) y se firman con la llave del tablero.
 // Regla de Emanuel (19/12/2026): cada clave nueva se agrega ARRIBA de todo, y al mostrarlas van primero las que faltan cargar.
 const CLAVES_PC = [
+  ['PEDIGO_MP_CLIENT_ID', 'PediGo · Client ID de Mercado Pago (cuenta VikingZone)', 'mercadopago.com.ar/developers con la cuenta de vikingzone3d → Tus integraciones → PediGo → Credenciales de producción → Client ID (son solo números)'],
+  ['PEDIGO_MP_SECRET', 'PediGo · Client Secret de Mercado Pago (cuenta VikingZone)', 'Mismo lugar, Client Secret. Cuando están las dos, los locales de PediGo ya pueden conectar su Mercado Pago'],
   ['EXHALE_TURNOS_ADMIN', 'Exhale · Clave del administrador de la agenda de turnos', 'La que elegiste con el link de un solo uso (vikingzone.app/exhale/turnos/?reset=…). Se guarda acá para no perderla; ojo que Chrome intenta poner la del tablero en todo vikingzone.app'],
   ['BUFFER_API_KEY', 'TikTok · Clave de la API de Buffer (publica los videos en TikTok)', 'publish.buffer.com/settings/api (con la cuenta de Buffer donde conectaste el TikTok) → crear una clave nueva → copiarla. Con esto la PC publica sola en TikTok'],
   ['CLAUDE_AUTO_TOKEN', 'Claude en el auto · Token del bot de Telegram', 'En Telegram: @BotFather → /mybots → el bot de Claude en el auto → API Token. Es otro bot, no el de la promoción'],
