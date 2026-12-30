@@ -332,7 +332,11 @@ function armarCults(yo, modelos, ventas, desdePC) {
 // contadores.json; acá se lee ese archivo UNA vez. Lo que todavía no se leyó es null ("sin dato"), nunca 0.
 let GUARDADOS = {}; try { GUARDADOS = JSON.parse(fs.readFileSync(DIR + 'contadores.json', 'utf8')); } catch (e) { }
 const PEDIDOS = {};
-const contador = k => { PEDIDOS[k] = Date.now(); const g = GUARDADOS[k]; return g ? (CRUDOS[k] = g.v) : (CRUDOS[k] ?? null); };
+// Contador propio (30/12/2026): vikingzone.app/contar/ deja sus números en contador-datos/. Las versiones nuevas de las apps suman ahí y las viejas
+// en abacus; cada celu suma en uno solo, así que el total es la suma de los dos. CRUDOS guarda solo lo de abacus.
+const DIR_PROPIO = TDIR + '../../contador-datos/', PROPIO = {};
+const propio = k => { const a = (k.match(/-(\d{8})$/) || [])[1] || 'totales'; if (!(a in PROPIO)) { try { PROPIO[a] = JSON.parse(fs.readFileSync(DIR_PROPIO + a + '.json', 'utf8')); } catch (e) { PROPIO[a] = {}; } } return PROPIO[a][k] || 0; };
+const contador = k => { PEDIDOS[k] = Date.now(); const g = GUARDADOS[k], v = g ? (CRUDOS[k] = g.v) : (CRUDOS[k] ?? null), p = propio(k); return v == null ? (p || null) : v + p; };
 const guardarPedidos = () => { const f = DIR + 'contadores-pedidos.json'; let P = {}; try { P = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { }
   Object.assign(P, PEDIDOS); for (const k in P) if (Date.now() - P[k] > 3 * 864e5) delete P[k];
   fs.writeFileSync(f + '.nuevo', JSON.stringify(P)); fs.renameSync(f + '.nuevo', f); };
@@ -341,7 +345,7 @@ const guardarPedidos = () => { const f = DIR + 'contadores-pedidos.json'; let P 
 async function clics() {
   let fallas = 0;
   const items = [];
-  const leer = async k => { const v = contador(k); if (v == null) fallas++; return v ?? CRUDOS[k] ?? 0; }; // totales: si falta, el último conocido
+  const leer = async k => { const v = contador(k); if (v == null) fallas++; return v ?? 0; }; // totales: si falta, el último conocido
   const ayer = k => { const h = previo?.historial?.['clics|' + k] || {}; const ds = Object.keys(h).filter(d => d < hoyISO()).sort(); return ds.length ? h[ds[ds.length - 1]] : null; };
   let tot = 0;
   for (const de of (F.clics?.fuentes || ['youtube', 'tiktok', 'directo'])) {
@@ -404,7 +408,7 @@ async function viva() {
     for (let d = 29; d >= 0; d--) serie.push({ fecha: dia(d).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3'), n: vals[d] });
     SERIES_VIVA[a.nombre] = serie;
     const porCanal = [];
-    const nCan = canales.map(c => leer(`${a.clave}-instalada-${c}`) ?? CRUDOS[`${a.clave}-instalada-${c}`]);
+    const nCan = canales.map(c => leer(`${a.clave}-instalada-${c}`));
     canales.forEach((c, i) => { if (nCan[i]) porCanal.push([c, nCan[i]]); });
     const ins = porCanal.reduce((t, [, n]) => t + n, 0); tot += hoy;
     // Lo mismo, guardado en la tarjeta de la app (al instante).
@@ -462,7 +466,7 @@ const crecio = (k, n, dias = 30) => { const h = HIST[k] || {}; const ds = Object
 async function conversion(secs) {
   const items = [], carrera = F.play.find(a => /carrera/.test(a.id)), tr = carrera ? await trafico(carrera.id) : null;
   const yt = secs.find(s => s.id === 'youtube')?.items.find(i => !i.sub && /Juegos/i.test(i.nombre));
-  const clic = de => ['play', 'demo', 'visita'].reduce((t, d) => t + (CRUDOS[`carrera-${de}-${d}`] || 0), 0);
+  const clic = de => ['play', 'demo', 'visita'].reduce((t, d) => t + (contador(`carrera-${de}-${d}`) || 0), 0);
   const vistasYT = yt ? crecio('youtube|' + yt.nombre, yt.num) : null;
   const paso = (n, u) => n == null ? '—' : `${fmt(n)} ${u}`;
   const pct = (a, b) => a != null && b ? ` (${Math.round(a / b * 1000) / 10}%)` : '';
