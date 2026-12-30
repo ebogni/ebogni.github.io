@@ -39,7 +39,7 @@ header{display:flex;align-items:center;gap:10px;margin:4px 0 4px}h1{font-size:cl
 #gracias textarea{min-height:110px;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx)}
 #gracias select,#gracias button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);cursor:pointer}#gracias .botones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#gracias .ok{background:var(--oro);color:#111;border:0;font-weight:650}
 #gracias .trad{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:10px;color:var(--mu);font-size:.92em}
-.mlds-acc{display:flex;flex-wrap:wrap;gap:8px}.plat-m{display:inline-block;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);text-decoration:none;font-weight:650}.plat-m:hover{border-color:var(--oro)}.mlds-form{display:grid;gap:10px;margin-top:12px}.mlds-form label{display:grid;gap:4px;font-size:.9em;color:var(--mu)}.mlds-form input,.mlds-form textarea{font:inherit;padding:8px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--tx)}.mlds-form button{justify-self:start;font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:1px solid var(--oro);background:var(--card2);color:var(--tx);cursor:pointer}
+#comprasForm label{min-width:0}#comprasForm>div{grid-template-columns:minmax(0,1fr) minmax(0,2fr)!important}#comprasForm input:not([type=checkbox]){width:100%;min-width:0;box-sizing:border-box;font-size:16px}button[data-compra]{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-weight:650;cursor:pointer}button[data-compra=elegir]{background:var(--oro);border-color:var(--oro);color:#111}button[data-compra]:disabled{opacity:.5}.mlds-acc{display:flex;flex-wrap:wrap;gap:8px}.plat-m{display:inline-block;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);text-decoration:none;font-weight:650}.plat-m:hover{border-color:var(--oro)}.mlds-form{display:grid;gap:10px;margin-top:12px}.mlds-form label{display:grid;gap:4px;font-size:.9em;color:var(--mu)}.mlds-form input,.mlds-form textarea{font:inherit;padding:8px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);color:var(--tx)}.mlds-form button{justify-self:start;font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:1px solid var(--oro);background:var(--card2);color:var(--tx);cursor:pointer}
 .grilla{columns:360px;column-gap:12px}.grilla>.card{break-inside:avoid;margin:0 0 12px;display:block;width:100%}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;min-width:0}
 .card h2{font-size:1.02em;margin:0 0 10px;display:flex;gap:8px;align-items:center}.card h2 small{color:var(--mu);font-weight:400;font-size:.78em;margin-left:auto}
@@ -912,7 +912,7 @@ function pintar(D) {
   }
   $('contenido').innerHTML = h;
   if (VISTA === 'mundoleds') mundoCargar();
-  gastosMostrar(); gastosCargar();
+  gastosMostrar(); gastosCargar(); comprasMostrar(); comprasLeer();
   if (D.pedidos3d && !P3ERR && (VISTA === 'pedidos3d' || VISTA === 'todos')) p3Cargar();
   const gr = $('contenido').querySelector('.grilla'); if (gr) ordenable(gr, 'tablero-orden-' + VISTA.replace(/:.*/, ''));
 }
@@ -941,7 +941,7 @@ function mundoPintar(c) {
   const acc = MUNDO_CAMPOS.filter(([k]) => c[k]).map(([k, t]) => `<a class="plat-m" href="${esc(mundoLink(k, c[k]))}" target="_blank" rel="noopener">${t} ↗</a>`).join('');
   const otros = String(c.otros || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? `<a class="plat-m" href="${esc(m[2])}" target="_blank" rel="noopener">🔗 ${esc(m[1] || m[2].replace(/^https?:\/\//, '').slice(0, 30))} ↗</a>` : ''; }).join('');
   const vacio = !acc && !otros;
-  el.innerHTML = `<section class="card ancha" id="mldsGastos"></section><section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m pase" data-app="mundoled" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
+  el.innerHTML = `<section class="card ancha" id="mldsCompras"></section><section class="card ancha" id="mldsGastos"></section><section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m pase" data-app="mundoled" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
     ${vacio ? '<p class="vacio" style="margin-top:10px">Todavía no cargaste los enlaces del negocio. Abrí ⚙️ Configuración acá abajo.</p>' : ''}
     <div class="cuando" style="margin-top:10px">🖥️ El Publicador de videos se abre en la PC: F:\\000 - Publicador de Videos\\dist\\Publicador_MundoLEDs.exe</div></section>
   <section class="card ancha"><h2>📊 Métricas <small>${c.medidas?.fecha ? 'relevadas el ' + fd(c.medidas.fecha) : ''}</small></h2>${mundoAuto()}${(c.medidas?.filas || []).length ? c.medidas.filas.filter(f => !(mundoAutoRedes().has('youtube') && /YouTube/.test(f.n))).map(f => `<div class="fila"><span class="n">${esc(f.n)}</span><span class="v"><b>${esc(f.v)}</b>${f.s ? ` <small>${esc(f.s)}</small>` : ''}</span></div>`).join('') : `<p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude releve los números.'}</p>`}${(c.medidas?.notas || []).length ? `<h3>👀 Para mejorar</h3>${c.medidas.notas.map(n => `<div class="fila"><span class="n">${esc(n)}</span></div>`).join('')}` : ''}</section>
@@ -949,7 +949,7 @@ function mundoPintar(c) {
     <div class="mlds-form">${MUNDO_CAMPOS.map(([k, t, ph]) => `<label>${t}<input data-k="${k}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}
     <label>🔗 Otros (uno por renglón: nombre y link)<textarea data-k="otros" rows="3" placeholder="Tienda nube https://…">${esc(c.otros || '')}</textarea></label>
     <button id="mldsGuardar">💾 Guardar</button> <span id="mldsEstado" class="cuando">${c.actualizado ? 'Guardado el ' + fh(c.actualizado) : ''}</span></div></details></section>`;
-  gastosMostrar();
+  gastosMostrar(); comprasMostrar();
   $('mldsGuardar').onclick = async () => {
     const b = $('mldsGuardar'), d = {}; el.querySelectorAll('[data-k]').forEach(i => d[i.dataset.k] = i.value.trim());
     b.disabled = true; $('mldsEstado').textContent = 'Guardando…';
@@ -1015,12 +1015,87 @@ addEventListener('message', async e => {
     if (GASTOS?.cuando > g.cuando) return gastosMostrar(); GASTOS = g; gastosMostrar(); gastosGuardar();
   } else gastosMostrar();
 });
+// ---------- MundoLEDs: comprar desde el tablero (30/12/2026) ----------
+// Se pide acá (también desde el celu) y lo hace solo el plugin de Chrome de la PC: busca en Mercado Libre, compara, carga el pedido en el ERP
+// y, cuando está pagado, carga el pago. Sin LLM. Los pedidos quedan en el servidor (mundoleds-compras.php, firmado).
+let COMPRAS = null, COMPRAS_PLUGIN = false, COMPRAS_LATIDO = 0, COMPRAS_ULT = 0, COMPRAS_BORR = { q: '', cant: '', sin: '', auto: false }, COMPRAS_COLA = Promise.resolve();
+async function comprasPedir(accion, datos) {
+  const j = JSON.stringify(datos || {});
+  const r = await fetch('mundoleds-compras.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ accion, datos: j, firma: await mundoFirma(`mundoleds-compras|${accion}|${j}`) }).toString() });
+  if (!r.ok) throw new Error('el servidor dijo ' + r.status); return r.json();
+}
+function comprasTomar(d) { COMPRAS = Object.values(d.items || {}).sort((a, b) => b.creado - a.creado); COMPRAS_LATIDO = d.latido || 0; comprasMostrar(); if (COMPRAS_PLUGIN) postMessage({ de: 'tablero-vz', accion: 'compras', items: COMPRAS }, location.origin); }
+async function comprasLeer(ya) {
+  if (!K || (!ya && Date.now() - COMPRAS_ULT < 12000)) return; COMPRAS_ULT = Date.now();
+  try { comprasTomar(await comprasPedir(COMPRAS_PLUGIN ? 'latido' : 'leer', { cuando: Date.now() })); } catch (er) { comprasMostrar('No pude leer los pedidos: ' + er.message); }
+}
+// De a uno y en orden, para que un aviso viejo no pise a uno nuevo.
+function comprasPoner(d) {
+  const it = (COMPRAS || []).find(x => x.id === d.id); if (it) Object.assign(it, d); comprasMostrar();
+  return COMPRAS_COLA = COMPRAS_COLA.then(() => comprasPedir('poner', d)).then(comprasTomar).catch(er => comprasMostrar('No pude guardar: ' + er.message));
+}
+setInterval(() => { if (!document.hidden && VISTA === 'mundoleds') comprasLeer(); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) comprasLeer(); });
+addEventListener('message', e => {
+  if (e.source !== window || e.origin !== location.origin || e.data?.de !== 'ml-a-erp') return;
+  if (e.data.tic) { COMPRAS_PLUGIN = true; comprasLeer(true); }
+  if (e.data.compra && /^c\d+$/.test(e.data.compra.id)) comprasPoner({ ...e.data.compra, tocado: Date.now() });
+});
+const COMPRAS_ESTADO = { pedido: '⏳ Esperando a la PC', buscando: '🔎 Buscando', opciones: '👉 Elegí una', elegida: '⏳ Elegida', cargando: '📝 Cargando en el ERP', pagar: '💳 Listo para pagar', cargandoPago: '📝 Cargando el pago', pagada: '✅ Pagada y cargada', error: '⚠️ Hay un problema' };
+const mlUrl = u => /^https:\/\/([a-z]+\.)?mercadolibre\.com\.ar\//.test(u || '') ? u : '';
+function comprasOpcion(it, o, i) {
+  const rec = i === it.recomendada, contras = [!o.envioGratis && 'El envío no es gratis: le sumé $ 11.000 estimados', o.aviso, !o.facturaA && 'No figura que haga Factura A', o.puntos == null ? 'Sin opiniones' : o.opiniones < 10 && `Pocas opiniones (${o.opiniones})`, o.puntos != null && o.puntos < 4.2 && `Puntaje bajo (${o.puntos})`].filter(Boolean);
+  const foto = /^https:\/\/[a-z0-9.-]+\.mlstatic\.com\//.test(o.foto || '') ? `<img src="${esc(o.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:84px;height:84px;object-fit:contain;background:#fff;border-radius:10px;flex:none">` : '';
+  return `<div style="border:1px solid ${rec ? 'var(--oro)' : 'var(--bd)'};border-radius:12px;padding:12px;margin-top:10px"><div style="display:flex;gap:12px">${foto}<div style="min-width:0"><b>${esc(o.t)}</b>${rec ? ' <span class="chip bien">⭐ Recomendada</span>' : ''}
+    <div style="font-size:1.25em;font-weight:750;margin-top:4px">${pesosAR(o.total)} <small style="font-weight:500;color:var(--mu)">por ${num(o.unidades)} · ${pesosAR(o.unidad)} c/u</small></div>
+    <div class="cuando">${esc(o.vendedor)}${o.puntos != null ? ` · ⭐ ${o.puntos} (${num(o.opiniones)})` : ''}${o.vendidos ? ` · +${num(o.vendidos)} vendidos` : ''}</div></div></div>
+    <div class="cuando" style="margin-top:8px">${o.bultos} × ${o.pack > 1 ? 'pack de ' + o.pack : 'unidad'} a ${pesosAR(o.prod / o.bultos)} · ${o.envioGratis ? '🚚 Envío gratis' : '🚚 Envío aparte'}${o.stock != null ? ` · ${o.stockMas ? 'Más de ' : ''}${num(o.stock)} disponibles` : ''}${o.facturaA ? ' · 🧾 Factura A' : ''}</div>
+    ${o.cupon ? `<div class="cuando" style="margin-top:6px">🎟️ ${esc(o.cupon)}</div>` : ''}${contras.length ? `<div class="aviso amarillo" style="margin-top:8px">⚠️ <span>${contras.map(esc).join('. ')}.</span></div>` : ''}
+    ${(o.datos || []).length ? `<details style="margin-top:8px" ${rec ? 'open' : ''}><summary>Ficha del producto</summary>${o.datos.map(([a, b]) => `<div class="fila sub"><span class="n">${esc(a)}</span><span class="v">${esc(b)}</span></div>`).join('')}</details>` : ''}
+    <div class="mlds-acc" style="margin-top:10px">${it.estado === 'opciones' ? `<button data-compra="elegir" data-id="${esc(it.id)}" data-i="${i}">✓ Esta</button>` : ''}${mlUrl(o.url) ? `<a class="plat-m" href="${esc(o.url)}?quantity=${+o.bultos}" target="_blank" rel="noopener">Ver en Mercado Libre ↗</a>` : ''}</div></div>`;
+}
+function comprasItem(it) {
+  const o = it.opciones?.[it.elegida], id = `data-id="${esc(it.id)}"`, b = (a, t) => `<button data-compra="${a}" ${id}>${t}</button>`;
+  let c = '';
+  if (it.estado === 'opciones') c = (it.opciones || []).map((x, i) => comprasOpcion(it, x, i)).join('') + ((it.fuera || []).length ? `<details style="margin-top:10px"><summary>Lo que descarté: ${it.fuera.length}</summary>${it.fuera.map(f => `<div class="fila sub"><span class="n">${esc(f.t)}</span><span class="v">${esc(f.por)}</span></div>`).join('')}</details>` : '');
+  else if (o) c = `<div class="cuando">${esc(o.t)} · ${esc(o.vendedor)} · ${pesosAR(it.pagado || o.prod)}${it.nro ? ' · Pedido ' + esc(it.nro) + ' del ERP' : ''}</div>`;
+  const botones = it.estado === 'pagar' ? `${mlUrl(it.link) ? `<a class="plat-m" href="${esc(it.link)}" target="_blank" rel="noopener">💳 Pagar en Mercado Libre ↗</a>` : ''}${b('pague', 'Ya pagué')}` : it.estado === 'error' ? b('reintentar', '↻ Reintentar') : it.estado === 'opciones' ? b('reintentar', '↻ Buscar de nuevo') : '';
+  return `<div style="border-top:1px solid var(--bd);padding:12px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(it.cant)} × ${esc(it.q)}</b><span class="chip ${it.estado === 'pagada' ? 'bien' : it.estado === 'error' ? 'alerta' : 'espera'}">${COMPRAS_ESTADO[it.estado] || ''}</span></div>${it.paso ? `<div class="cuando">${esc(it.paso)}…</div>` : ''}${it.error ? `<div class="aviso rojo" style="margin-top:8px">${esc(it.error)}</div>` : ''}${c}<div class="mlds-acc" style="margin-top:10px">${botones}${['pedido', 'opciones', 'error', 'pagar', 'pagada'].includes(it.estado) ? b('borrar', 'Quitar') : ''}</div></div>`;
+}
+let COMPRAS_HTML = '';
+function comprasMostrar(error) {
+  const L = COMPRAS || [], tuyas = L.filter(x => ['opciones', 'pagar', 'error'].includes(x.estado));
+  if (VISTA === 'todos' && $('avisos')) { $('avisoCompras')?.remove(); if (tuyas.length) $('avisos').insertAdjacentHTML('afterbegin', `<div class="aviso amarillo" id="avisoCompras" data-ir="mundoleds" role="button" tabindex="0" style="cursor:pointer">🛒 <span>${tuyas.map(x => `${esc(x.q)}: ${COMPRAS_ESTADO[x.estado]}`).join(' · ')}. Ver ›</span></div>`); }
+  const el = $('mldsCompras'); if (!el) return;
+  if (!$('comprasForm')) {
+    el.innerHTML = `<h2>🛒 Comprar</h2><form class="mlds-form" id="comprasForm"><label>Qué necesitás<input id="cqQ" required maxlength="120" placeholder="Ej.: pilas recargables AA" value="${esc(COMPRAS_BORR.q)}"></label><div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><label>Cuántas<input id="cqN" required inputmode="numeric" placeholder="20" value="${esc(COMPRAS_BORR.cant)}"></label><label>Que no diga (opcional)<input id="cqS" maxlength="80" placeholder="Ej.: usb" value="${esc(COMPRAS_BORR.sin)}"></label></div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cqA" style="width:auto"${COMPRAS_BORR.auto ? ' checked' : ''}> Elegir sola la recomendada y cargar el pedido</label><button>🔎 Buscar</button></form><div id="comprasLista"></div>`; COMPRAS_HTML = '';
+    $('comprasForm').oninput = () => { COMPRAS_BORR = { q: $('cqQ').value, cant: $('cqN').value, sin: $('cqS').value, auto: $('cqA').checked }; };
+    $('comprasForm').onsubmit = e => {
+      e.preventDefault(); const cant = parseInt($('cqN').value); if (!$('cqQ').value.trim() || !(cant > 0)) return;
+      const it = { id: 'c' + Date.now(), creado: Date.now(), q: $('cqQ').value.trim(), cant, sin: $('cqS').value.trim(), auto: $('cqA').checked, estado: 'pedido', tocado: Date.now() };
+      COMPRAS = [it, ...(COMPRAS || [])]; COMPRAS_BORR = { q: '', cant: '', sin: '', auto: $('cqA').checked }; $('comprasForm').remove(); comprasPoner(it);
+    };
+  }
+  const min = COMPRAS_LATIDO ? Math.round((Date.now() - COMPRAS_LATIDO) / 60000) : null, espera = L.some(x => ['pedido', 'elegida', 'buscando', 'cargando', 'pagar'].includes(x.estado));
+  const html = (error ? `<div class="aviso rojo">${esc(error)}</div>` : '') + (espera && !COMPRAS_PLUGIN && (min === null || min > 5) ? '<div class="aviso amarillo" style="margin-top:10px">🖥️ <span>La PC no está contestando. Prendela y dejá Chrome abierto: el pedido queda guardado y arranca solo.</span></div>' : '') + L.slice(0, 15).map(comprasItem).join('');
+  if (html !== COMPRAS_HTML) { COMPRAS_HTML = html; $('comprasLista').innerHTML = html; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-compra]'); if (!b) return; const id = b.dataset.id, a = b.dataset.compra, it = (COMPRAS || []).find(x => x.id === id); if (!it) return; b.disabled = true;
+  if (a === 'elegir') comprasPoner({ id, estado: 'elegida', elegida: +b.dataset.i, tocado: Date.now() });
+  else if (a === 'pague') comprasPoner({ id, buscarPago: Date.now(), error: '', paso: 'La PC lo está buscando en Mis compras', tocado: Date.now() });
+  // Si el pedido ya está en el ERP no se vuelve a cargar: sigue esperando el pago.
+  else if (a === 'reintentar') comprasPoner(it.nro ? { id, estado: 'pagar', error: '', buscarPago: Date.now() } : { id, estado: it.elegida != null && it.estado === 'error' ? 'elegida' : 'pedido', error: '', paso: '', tocado: Date.now() });
+  else if (a === 'borrar' && (!it.nro || it.estado === 'pagada' || confirm(`Se quita del tablero, pero el pedido ${it.nro} sigue en el ERP. ¿Lo quito?`))) { COMPRAS = COMPRAS.filter(x => x.id !== id); comprasMostrar(); comprasPedir('borrar', { id }).then(comprasTomar).catch(er => comprasMostrar('No pude quitarlo: ' + er.message)); }
+  else b.disabled = false;
+});
 let MUNDO = null;
 async function mundoCargar() {
   if (MUNDO) return mundoPintar(MUNDO);
   if (!K) return setTimeout(mundoCargar, 700); // la llave todavía no está lista: reintenta
   try { MUNDO = await mundoPedir({ accion: 'leer', firma: await mundoFirma('mundoleds|leer') }); mundoPintar(MUNDO); }
-  catch (er) { const el = $('mlds'); if (el) el.innerHTML = `<section class="card ancha" id="mldsGastos"></section><section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">No pude leer los enlaces: ${esc(er.message)}</p></section>`; gastosMostrar(); }
+  catch (er) { const el = $('mlds'); if (el) el.innerHTML = `<section class="card ancha" id="mldsCompras"></section><section class="card ancha" id="mldsGastos"></section><section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">No pude leer los enlaces: ${esc(er.message)}</p></section>`; gastosMostrar(); comprasMostrar(); }
 }
 async function cargar() {
   if (!BUSCANDO) $('estado').textContent = 'Cargando…';
