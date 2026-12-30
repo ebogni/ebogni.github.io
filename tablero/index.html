@@ -912,6 +912,7 @@ function pintar(D) {
   }
   $('contenido').innerHTML = h;
   if (VISTA === 'mundoleds') mundoCargar();
+  gastosMostrar(); gastosCargar();
   if (D.pedidos3d && !P3ERR && (VISTA === 'pedidos3d' || VISTA === 'todos')) p3Cargar();
   const gr = $('contenido').querySelector('.grilla'); if (gr) ordenable(gr, 'tablero-orden-' + VISTA.replace(/:.*/, ''));
 }
@@ -940,7 +941,7 @@ function mundoPintar(c) {
   const acc = MUNDO_CAMPOS.filter(([k]) => c[k]).map(([k, t]) => `<a class="plat-m" href="${esc(mundoLink(k, c[k]))}" target="_blank" rel="noopener">${t} ↗</a>`).join('');
   const otros = String(c.otros || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? `<a class="plat-m" href="${esc(m[2])}" target="_blank" rel="noopener">🔗 ${esc(m[1] || m[2].replace(/^https?:\/\//, '').slice(0, 30))} ↗</a>` : ''; }).join('');
   const vacio = !acc && !otros;
-  el.innerHTML = `<section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m pase" data-app="mundoled" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
+  el.innerHTML = `<section class="card ancha" id="mldsGastos"></section><section class="card ancha"><h2>🔗 Accesos</h2><div class="mlds-acc">${acc}${otros}<a class="plat-m pase" data-app="mundoled" href="https://vikingzone.app/MundoLED/" target="_blank" rel="noopener">🎬 Generador de videos ↗</a></div>
     ${vacio ? '<p class="vacio" style="margin-top:10px">Todavía no cargaste los enlaces del negocio. Abrí ⚙️ Configuración acá abajo.</p>' : ''}
     <div class="cuando" style="margin-top:10px">🖥️ El Publicador de videos se abre en la PC: F:\\000 - Publicador de Videos\\dist\\Publicador_MundoLEDs.exe</div></section>
   <section class="card ancha"><h2>📊 Métricas <small>${c.medidas?.fecha ? 'relevadas el ' + fd(c.medidas.fecha) : ''}</small></h2>${mundoAuto()}${(c.medidas?.filas || []).length ? c.medidas.filas.filter(f => !(mundoAutoRedes().has('youtube') && /YouTube/.test(f.n))).map(f => `<div class="fila"><span class="n">${esc(f.n)}</span><span class="v"><b>${esc(f.v)}</b>${f.s ? ` <small>${esc(f.s)}</small>` : ''}</span></div>`).join('') : `<p class="vacio">${vacio ? 'Cuando cargues los enlaces, Claude los analiza y suma acá los números de cada red.' : 'Enlaces cargados. Falta que Claude releve los números.'}</p>`}${(c.medidas?.notas || []).length ? `<h3>👀 Para mejorar</h3>${c.medidas.notas.map(n => `<div class="fila"><span class="n">${esc(n)}</span></div>`).join('')}` : ''}</section>
@@ -948,6 +949,7 @@ function mundoPintar(c) {
     <div class="mlds-form">${MUNDO_CAMPOS.map(([k, t, ph]) => `<label>${t}<input data-k="${k}" value="${esc(c[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}
     <label>🔗 Otros (uno por renglón: nombre y link)<textarea data-k="otros" rows="3" placeholder="Tienda nube https://…">${esc(c.otros || '')}</textarea></label>
     <button id="mldsGuardar">💾 Guardar</button> <span id="mldsEstado" class="cuando">${c.actualizado ? 'Guardado el ' + fh(c.actualizado) : ''}</span></div></details></section>`;
+  gastosMostrar();
   $('mldsGuardar').onclick = async () => {
     const b = $('mldsGuardar'), d = {}; el.querySelectorAll('[data-k]').forEach(i => d[i.dataset.k] = i.value.trim());
     b.disabled = true; $('mldsEstado').textContent = 'Guardando…';
@@ -963,12 +965,62 @@ function mundoAuto() {
   const dif = it => { const h = H['mundoleds|' + it.nombre]; if (!h) return ''; const ks = Object.keys(h).sort(); if (ks.length < 2) return ''; const ant = h[ks[Math.max(0, ks.length - 8)]], d = it.num - ant; return d ? ` <small style="color:${d > 0 ? '#3ecf7a' : '#ff6b6b'}">${d > 0 ? '▲' : '▼'} ${num(Math.abs(d))} en la semana</small>` : ''; };
   return S.items.map(it => `<div class="fila${it.sub ? ' sub' : ''}"><span class="n">${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.nombre)}</a>` : esc(it.nombre)}</span><span class="v"><b>${esc(it.valor)}</b> <small>${esc(it.unidad || '')}${it.detalle ? ' · ' + esc(it.detalle) : ''}</small>${it.sub ? '' : dif(it)}</span></div>`).join('') + `<div class="cuando" style="margin:4px 0 10px">🔄 YouTube se actualiza solo · ${S.buscado ? 'último dato ' + hace(S.buscado) : ''}</div>`;
 }
+// ---------- MundoLEDs: qué falta anotar en Control de gastos (30/12/2026) ----------
+// Los datos los trae el plugin de Chrome "MercadoLibre A MundoLeds ERP" (lee la lista de pedidos del ERP) y quedan en el servidor
+// (mundoleds-gastos.php, firmado con la llave del tablero) para verlos también desde el celu. Acá no va ningún dato del negocio.
+let GASTOS = null, GASTOS_BUSCADO = false, GASTOS_PLUGIN = false, GASTOS_MSG = '';
+const pesosAR = n => '$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+async function gastosPedir(cuerpo) {
+  const r = await fetch('mundoleds-gastos.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() });
+  if (!r.ok) throw new Error('el servidor dijo ' + r.status); return r.json();
+}
+async function gastosCargar() {
+  if (GASTOS_BUSCADO || !K) return; GASTOS_BUSCADO = true;
+  try { const g = await gastosPedir({ accion: 'leer', firma: await mundoFirma('mundoleds-gastos|leer') }); if (g.cuando && !(GASTOS?.cuando > g.cuando)) GASTOS = g; }
+  catch (er) { setTimeout(() => { GASTOS_BUSCADO = false; }, 60000); }
+  gastosMostrar(); if (GASTOS_PLUGIN) gastosGuardar();
+}
+// Deja en el servidor lo último que trajo el plugin, si cambió o si lo guardado tiene más de media hora.
+let GASTOS_GUARDADO = '', GASTOS_CUANDO = 0;
+async function gastosGuardar() {
+  if (!K || !GASTOS?.cuando) return; const ped = JSON.stringify(GASTOS.pedidos);
+  if (ped === GASTOS_GUARDADO && Date.now() - GASTOS_CUANDO < 30 * 60000) return;
+  GASTOS_GUARDADO = ped; GASTOS_CUANDO = Date.now(); const j = JSON.stringify(GASTOS);
+  try { await gastosPedir({ accion: 'guardar', datos: j, firma: await mundoFirma('mundoleds-gastos|' + j) }); } catch (er) { GASTOS_GUARDADO = ''; }
+}
+function gastosMostrar() {
+  const P = GASTOS?.pedidos || [], nuevos = P.filter(x => !x.viejo), viejos = P.filter(x => x.viejo), total = nuevos.reduce((t, x) => t + x.pagado, 0);
+  if (VISTA === 'todos' && $('avisos')) {
+    $('avisoGastos')?.remove();
+    if (nuevos.length) $('avisos').insertAdjacentHTML('afterbegin', `<div class="aviso amarillo" id="avisoGastos" data-ir="mundoleds" role="button" tabindex="0" style="cursor:pointer">🧾 <span>MundoLEDs: te falta anotar <b>${pesosAR(total)}</b> en Control de gastos (${nuevos.length === 1 ? '1 compra' : nuevos.length + ' compras'}). Ver ›</span></div>`);
+  }
+  const el = $('mldsGastos'); if (!el) return;
+  const url = x => /^https?:\/\//.test(GASTOS.erp || '') && /^\/compras\/\d+\/editar$/.test(x.editar || '') ? GASTOS.erp + x.editar : '';
+  const fila = x => `<div class="fila"><span class="n">Pedido ${esc(x.nro)} · ${esc(x.proveedor)} <small>${esc(x.dia)}</small></span><span class="v"><b>${pesosAR(x.pagado)}</b></span><span class="x mlds-acc">${GASTOS_PLUGIN ? `<button data-gasto="${esc(x.nro)}">✓ Ya lo anoté</button>` : ''}${url(x) ? `<a class="plat-m" href="${esc(url(x))}" target="_blank" rel="noopener">Abrir en el ERP ↗</a>` : ''}</span></div>`;
+  el.innerHTML = `<h2>🧾 Control de gastos</h2>` + (!GASTOS?.cuando ? '<p class="vacio">Todavía no hay datos. Abrí el tablero en el Chrome que tiene el plugin de MercadoLibre, con el ERP iniciado.</p>'
+    : (nuevos.length ? `<div class="ahora">Falta anotar <b>${pesosAR(total)}</b></div>${nuevos.map(fila).join('')}` : '<div class="ahora">✓ Está todo anotado</div>')
+      + (viejos.length ? `<details style="margin-top:10px"><summary>Anteriores sin tildar: ${viejos.length}</summary>${viejos.map(fila).join('')}</details>` : '')
+      + `<div class="cuando" style="margin-top:10px">Leído del ERP ${hace(GASTOS.cuando)}</div>`)
+    + (GASTOS_MSG ? `<div class="aviso amarillo" style="margin-top:10px">${esc(GASTOS_MSG)}</div>` : '');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gasto]'); if (!b) return; const x = (GASTOS?.pedidos || []).find(p => p.nro === b.dataset.gasto); if (!x) return;
+  b.disabled = true; b.textContent = 'Tildando…'; postMessage({ de: 'tablero-vz', accion: 'anotado', nro: x.nro, editar: x.editar }, location.origin);
+});
+addEventListener('message', async e => {
+  if (e.source !== window || e.origin !== location.origin || e.data?.de !== 'ml-a-erp') return;
+  const m = e.data; GASTOS_PLUGIN = true; GASTOS_MSG = String(m.error || '').slice(0, 200);
+  if (Array.isArray(m.pedidos)) {
+    const g = { cuando: m.cuando, erp: String(m.erp || '').slice(0, 200), pedidos: m.pedidos.slice(0, 60).map(x => ({ nro: String(x.nro || '').slice(0, 12), dia: String(x.dia || '').slice(0, 10), proveedor: String(x.proveedor || '').slice(0, 80), pagado: +x.pagado || 0, editar: String(x.editar || '').slice(0, 60), viejo: !!x.viejo })) };
+    if (GASTOS?.cuando > g.cuando) return gastosMostrar(); GASTOS = g; gastosMostrar(); gastosGuardar();
+  } else gastosMostrar();
+});
 let MUNDO = null;
 async function mundoCargar() {
   if (MUNDO) return mundoPintar(MUNDO);
   if (!K) return setTimeout(mundoCargar, 700); // la llave todavía no está lista: reintenta
   try { MUNDO = await mundoPedir({ accion: 'leer', firma: await mundoFirma('mundoleds|leer') }); mundoPintar(MUNDO); }
-  catch (er) { const el = $('mlds'); if (el) el.innerHTML = `<section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">No pude leer los enlaces: ${esc(er.message)}</p></section>`; }
+  catch (er) { const el = $('mlds'); if (el) el.innerHTML = `<section class="card ancha" id="mldsGastos"></section><section class="card"><h2>🏪 MundoLEDs</h2><p class="vacio">No pude leer los enlaces: ${esc(er.message)}</p></section>`; gastosMostrar(); }
 }
 async function cargar() {
   if (!BUSCANDO) $('estado').textContent = 'Cargando…';
