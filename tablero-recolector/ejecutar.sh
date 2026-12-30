@@ -4,6 +4,8 @@
 cd "$(dirname "$0")" || exit 1
 # Tareas diarias de VikingZone (antes "cron" de GitHub): ~/vz-programados/programados.sh decide qué toca hoy. Se edita en la PC (04 - Herramientas\PC\servidor).
 [ -x "$HOME/vz-programados/programados.sh" ] && ( "$HOME/vz-programados/programados.sh" >/dev/null 2>&1 & )
+# Contadores de las apps: se leen de a poco, sin pasar el límite del servicio, y quedan en contadores.json (29/12/2026).
+( exec 7>contadores.lock; flock -n 7 || exit 0; timeout 58 "$HOME/node/bin/node" contadores.mjs > contadores.ultimo 2>&1; [ -s contadores.ultimo ] && { date '+%F %T'; cat contadores.ultimo; } >> contadores.txt; tail -n 100 contadores.txt > contadores.tmp 2>/dev/null && mv contadores.tmp contadores.txt ) &
 L=ultimo.ok; P=refrescar.pedido
 # Clave nueva del tablero (la dejó nueva-clave.php): recifrar todo y seguir con la clave nueva.
 if [ -f clave.nueva ]; then exec 9>corriendo.lock; flock -w 600 9 || exit 0; echo "== $(date '+%F %T') cambio de clave" >> registro.txt

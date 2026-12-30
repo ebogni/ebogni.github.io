@@ -80,7 +80,8 @@ async function instalaciones(tok, pkg) {
   filas.sort((a, b) => a.Date < b.Date ? -1 : 1);
   const u = filas[filas.length - 1], ult7 = filas.slice(-7), n = k => +(u[k] || 0);
   // 13/12/2026: Google dejó la columna 'Total User Installs' siempre en 0; se suman las altas diarias de los informes que hay (2 meses) y se usa el número público de Play si es mayor.
-  return { fecha: u.Date, total: n('Total User Installs') || filas.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), activos: n('Active Device Installs'), semana: ult7.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), bajasSemana: ult7.reduce((t, f) => t + +(f['Daily User Uninstalls'] || 0), 0) };
+  const sum = filas.length ? filas.map(f => ({ fecha: f.Date, n: +(f['Daily User Installs'] || 0) })) : [];
+  return { fecha: u.Date, dias: sum, total: n('Total User Installs') || filas.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), activos: n('Active Device Installs'), semana: ult7.reduce((t, f) => t + +(f['Daily User Installs'] || 0), 0), bajasSemana: ult7.reduce((t, f) => t + +(f['Daily User Uninstalls'] || 0), 0) };
 }
 
 let TOKG = null; // token de Google para leer los informes de Play
@@ -96,8 +97,8 @@ async function play() {
     try {
       const d = await gplay.app({ appId: a.id, lang: 'es', country: 'ar' });
       let ins = null; if (tok) { try { ins = await instalaciones(tok, a.id); } catch (e) { errIns = e.message; } }
-      Object.assign(app(a.nombre), { play: d.url, descargasRango: d.installs, descargasMin: d.minInstalls, puntaje: d.score, votos: d.ratings, version: d.version, ...(ins ? { instalaciones: Math.max(ins.total, d.minInstalls || 0), activas: ins.activos, nuevas7: ins.semana, bajas7: ins.bajasSemana, datoDel: ins.fecha } : {}) });
-      if (ins) items.push({ nombre: a.nombre, valor: fmt(Math.max(ins.total, d.minInstalls || 0)), unidad: 'instalaciones', detalle: `${fmt(ins.activos)} la tienen instalada hoy · +${fmt(ins.semana)} nuevas y −${fmt(ins.bajasSemana)} bajas en 7 días · ★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · dato del ${ins.fecha}`, link: d.url, num: Math.max(ins.total, d.minInstalls || 0) });
+      Object.assign(app(a.nombre), { play: d.url, descargasRango: d.installs, descargasMin: d.minInstalls, puntaje: d.score, votos: d.ratings, version: d.version, ...(ins ? { instalaciones: Math.max(ins.total, d.minInstalls || 0), activas: ins.activos, nuevas7: ins.semana, bajas7: ins.bajasSemana, datoDel: ins.fecha, altasDia: ins.dias, escalon: (d.minInstalls || 0) > ins.total } : {}) });
+      if (ins) items.push({ nombre: a.nombre, valor: fmt(Math.max(ins.total, d.minInstalls || 0)) + ((d.minInstalls || 0) > ins.total ? '+' : ''), unidad: 'instalaciones', detalle: `${fmt(ins.activos)} la tienen instalada hoy · +${fmt(ins.semana)} nuevas y −${fmt(ins.bajasSemana)} bajas en 7 días · ★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · dato del ${ins.fecha}`, link: d.url, num: Math.max(ins.total, d.minInstalls || 0) });
       else items.push({ nombre: a.nombre, valor: d.installs || fmt(d.minInstalls), unidad: 'descargas', detalle: `★ ${d.score ? d.score.toFixed(1) : '—'} (${fmt(d.ratings)} votos) · versión ${d.version || '—'} · actualizada ${d.updated ? new Date(d.updated).toLocaleDateString('es-AR') : '—'}`, link: d.url, num: d.minInstalls });
     } catch (e) { app(a.nombre).noFigura = true; items.push({ nombre: a.nombre, valor: 'No figura', detalle: 'Google Play no la muestra (en revisión o sin publicar)', estado: 'alerta' }); }
     if (a.web || F.web?.[a.nombre]) { a.web = a.web || F.web[a.nombre]; app(a.nombre).web = a.web; const ult = items[items.length - 1]; if (ult && ult.nombre === a.nombre) ult.web = a.web; } // 🌐 versión web, si tiene
@@ -327,29 +328,20 @@ function armarCults(yo, modelos, ventas, desdePC) {
   return { id: 'cults', titulo: 'Cults3D', icono: '🧩', items, cuando: { hasta: 'instante', nota: 'plata: Cults3D libera cada venta al mes' + (desdePC ? ' · datos traídos por tu PC el ' + new Date(desdePC).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') } };
 }
 
-// Contador abacus: a veces tarda 30 s en contestar. Se consulta de a 5 a la vez y cada consulta corta a los 8 s
-// (si no contesta, queda el último valor conocido), así una corrida tarda segundos y no 20 minutos.
-const limite = (n => { let activos = 0; const cola = []; const sig = () => { if (activos >= n || !cola.length) return; activos++; const [f, ok, mal] = cola.shift(); f().then(ok, mal).finally(() => { activos--; sig(); }); }; return f => new Promise((ok, mal) => { cola.push([f, ok, mal]); sig(); }); })(5);
-// Tope por tarjeta (20/12/2026): si abacus anda lento, pasado PASO_HASTA ya no se le pregunta más y se usa el último valor conocido.
-// Antes una vuelta podía pasar los 15 min, se cortaba sin guardar y la siguiente arrancaba de cero (bola de nieve: el tablero quedaba congelado).
-let PASO_HASTA = Infinity;
-const traer = url => Date.now() > PASO_HASTA ? Promise.resolve(null) : limite(() => fetch(url, { signal: AbortSignal.timeout(8000) }).catch(() => null));
+// Contadores de las apps (29/12/2026): ya no se le pregunta nada a abacus desde acá. contadores.mjs los junta de a poco y los deja en
+// contadores.json; acá se lee ese archivo UNA vez. Lo que todavía no se leyó es null ("sin dato"), nunca 0.
+let GUARDADOS = {}; try { GUARDADOS = JSON.parse(fs.readFileSync(DIR + 'contadores.json', 'utf8')); } catch (e) { }
+const PEDIDOS = {};
+const contador = k => { PEDIDOS[k] = Date.now(); const g = GUARDADOS[k]; return g ? (CRUDOS[k] = g.v) : (CRUDOS[k] ?? null); };
+const guardarPedidos = () => { const f = DIR + 'contadores-pedidos.json'; let P = {}; try { P = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { }
+  Object.assign(P, PEDIDOS); for (const k in P) if (Date.now() - P[k] > 3 * 864e5) delete P[k];
+  fs.writeFileSync(f + '.nuevo', JSON.stringify(P)); fs.renameSync(f + '.nuevo', f); };
 
 // Clics en el link de promoción (jugar.html): llegan al instante, mucho antes que las estadísticas de Google.
 async function clics() {
   let fallas = 0;
-  const NS = 'https://abacus.jasoncameron.dev/get/vikingzone-clics/', items = [];
-  const espera = ms => new Promise(r => setTimeout(r, ms));
-  const leer = async k => { // de a uno y despacito: el servicio acepta 30 consultas cada 10 segundos y a veces falla
-    for (let intento = 0; intento < 3; intento++) {
-      if (intento) { if (Date.now() > PASO_HASTA) break; await espera(1500); } const r = await traer(NS + k);
-      if (r?.ok) return (CRUDOS[k] = (await r.json().catch(() => ({}))).value || 0);
-      if (r?.status === 404 || (r?.status === 500 && intento === 0 && CRUDOS[k] == null)) { // nadie hizo clic todavía: lo creo en 0
-        const c = await fetch(NS.replace('/get/', '/create/') + k + '?initializer=0').catch(() => null); if (c?.ok) return (CRUDOS[k] = 0);
-      }
-    }
-    fallas++; return CRUDOS[k] || 0; // si no contesta, uso el último valor que leí
-  };
+  const items = [];
+  const leer = async k => { const v = contador(k); if (v == null) fallas++; return v ?? CRUDOS[k] ?? 0; }; // totales: si falta, el último conocido
   const ayer = k => { const h = previo?.historial?.['clics|' + k] || {}; const ds = Object.keys(h).filter(d => d < hoyISO()).sort(); return ds.length ? h[ds[ds.length - 1]] : null; };
   let tot = 0;
   for (const de of (F.clics?.fuentes || ['youtube', 'tiktok', 'directo'])) {
@@ -387,10 +379,10 @@ async function clics() {
     versiones.reverse(); // la más nueva primero
     const viejas = juegoPrev?.versiones?.find(x => x.id === 'antes') || { id: 'antes', nombre: 'Antes de la 68', ...(await leerVersion('')) };
     versiones.push(viejas);
-    app('Carrera en Miniatura').juego = { versiones, leido: Date.now() };
+    app('Carrera en Miniatura').juego = { versiones, leido: fallas ? 0 : Date.now() }; // si faltaron lecturas, se rearma en la próxima vuelta
   } catch (e) { console.log('juego carrera:', e.message); }
   if (!items.length) items.push({ nombre: 'Todavía nadie tocó el link', valor: '0', detalle: 'Cuenta los clics en ebogni.github.io/carrera/jugar.html?de=...', estado: 'espera' });
-  if (fallas) items.push({ nombre: 'Contador lento', valor: fallas + ' sin leer', detalle: 'Se muestra el último valor conocido', estado: 'espera', sub: true });
+  if (fallas) items.push({ nombre: 'Juntando datos', valor: fallas + ' sin leer', detalle: 'Se van completando solos en unos minutos; lo que falta figura como sin dato', estado: 'espera', sub: true });
   return { id: 'clics', titulo: 'Clics en el link del juego', icono: '👆', items, total: tot };
 }
 
@@ -398,30 +390,21 @@ async function clics() {
 // Instalaciones nuevas por canal (utm_source de Play) y celus que la abrieron hoy. Llega al instante.
 const SERIES_VIVA = {};
 async function viva() {
-  const NS = 'https://abacus.jasoncameron.dev/get/vikingzone-clics/', espera = ms => new Promise(r => setTimeout(r, ms));
   let fallas = 0;
-  const leer = async k => { // como en clics(): de a uno y despacito; si no existe todavía, es 0
-    for (let intento = 0; intento < 2; intento++) {
-      if (intento) { if (Date.now() > PASO_HASTA) break; await espera(1500); } const r = await traer(NS + k);
-      if (r?.ok) return (CRUDOS[k] = (await r.json().catch(() => ({}))).value || 0);
-      if (r?.status === 404) return 0;
-    }
-    fallas++; return CRUDOS[k] || 0;
-  };
+  const leer = k => { const v = contador(k); if (v == null) fallas++; return v; }; // null = todavía sin leer
   const dia = d => new Date(Date.now() - 3 * 3600e3 - d * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
   const apps = F.viva?.apps || [{ clave: 'carrera', nombre: 'Carrera en Miniatura' }, { clave: 'truco', nombre: 'Anotador de Truco' }];
   const canales = F.viva?.canales || ['organico', 'youtube', 'tiktok', 'directo', 'anotador_truco'];
   const NOM = { ...NOMBRE_CANAL, organico: 'Play sin link' };
   const items = []; let tot = 0;
   for (const a of apps) {
-    // Hoy y ayer siempre; los días anteriores solo si no los tengo guardados (ya no cambian). Todo en paralelo.
     const ks = [...Array(30).keys()].map(d => `${a.clave}-activo-${dia(d)}`);
-    const vals = await Promise.all(ks.map((k, d) => d < 2 || !(k in CRUDOS) ? leer(k) : CRUDOS[k]));
+    const vals = ks.map(leer);
     const hoy = vals[0], ayer = vals[1], serie = [];
     for (let d = 29; d >= 0; d--) serie.push({ fecha: dia(d).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3'), n: vals[d] });
     SERIES_VIVA[a.nombre] = serie;
     const porCanal = [];
-    const nCan = await Promise.all(canales.map(c => leer(`${a.clave}-instalada-${c}`)));
+    const nCan = canales.map(c => leer(`${a.clave}-instalada-${c}`) ?? CRUDOS[`${a.clave}-instalada-${c}`]);
     canales.forEach((c, i) => { if (nCan[i]) porCanal.push([c, nCan[i]]); });
     const ins = porCanal.reduce((t, [, n]) => t + n, 0); tot += hoy;
     // Lo mismo, guardado en la tarjeta de la app (al instante).
@@ -432,18 +415,18 @@ async function viva() {
       const usos = [];
       for (const [k, etiqueta] of a.usos) {
         const kk = [...Array(30).keys()].map(d => `${a.clave}-uso-${k}-${dia(d)}`);
-        const vv = await Promise.all(kk.map((x, d) => d < 2 || !(x in CRUDOS) ? leer(x) : CRUDOS[x]));
-        usos.push({ clave: k, nombre: etiqueta, hoy: vv[0], semana: vv.slice(0, 7).reduce((t, n) => t + n, 0), mes: vv.reduce((t, n) => t + n, 0) });
+        const vv = kk.map(leer);
+        usos.push({ clave: k, nombre: etiqueta, hoy: vv[0] ?? 0, semana: vv.slice(0, 7).reduce((t, n) => t + (n || 0), 0), mes: vv.reduce((t, n) => t + (n || 0), 0) });
       }
       app(a.nombre).usos = usos.sort((x, y) => y.semana - x.semana || y.mes - x.mes);
     }
-    items.push({ nombre: a.nombre, valor: fmt(hoy), num: hoy, unidad: 'celus hoy',
-      detalle: `Ayer ${fmt(ayer)} · ${fmt(ins)} instalaciones nuevas desde que salió el aviso` });
+    items.push({ nombre: a.nombre, valor: hoy == null ? 'sin dato' : fmt(hoy), num: hoy, unidad: 'celus hoy',
+      detalle: `Ayer ${ayer == null ? 'sin dato' : fmt(ayer)} · ${fmt(ins)} instalaciones nuevas desde que salió el aviso` });
     porCanal.sort((x, y) => y[1] - x[1]);
     for (const [c, n] of porCanal) items.push({ nombre: '· ' + (NOM[c] || c), valor: fmt(n), unidad: 'instalaciones', detalle: Math.round(n / ins * 100) + '% de las nuevas', sub: true });
   }
-  if (!tot && items.every(i => i.num === 0)) items.push({ nombre: 'Esperando las versiones nuevas', valor: '—', detalle: 'Cuenta desde que la Carrera y el Truco con el aviso "estoy viva" estén en Play', estado: 'espera', sub: true });
-  if (fallas) items.push({ nombre: 'Contador lento', valor: fallas + ' sin leer', detalle: 'Se muestra el último valor conocido', estado: 'espera', sub: true });
+  if (!tot && items.every(i => !i.num)) items.push({ nombre: 'Esperando las versiones nuevas', valor: '—', detalle: 'Cuenta desde que la Carrera y el Truco con el aviso "estoy viva" estén en Play', estado: 'espera', sub: true });
+  if (fallas) items.push({ nombre: 'Juntando datos', valor: fallas + ' sin leer', detalle: 'Se van completando solos en unos minutos; lo que falta figura como sin dato', estado: 'espera', sub: true });
   return { id: 'viva', titulo: 'Celus usando las apps (al instante)', icono: '💓', items, total: tot, series: SERIES_VIVA };
 }
 
@@ -549,7 +532,9 @@ async function estadisticas() {
   for (const a of F.estadisticas || []) {
     try {
       const [v, u] = await Promise.all([fetch(a.api + '?accion=visitas').then(r => r.json()), fetch(a.api + '?accion=usos').then(r => r.json())]);
-      const dias = Object.entries(v.dias || {}), hoy = dias.length ? dias[dias.length - 1][1] : null;
+      // Días de calendario, sin saltear los que no tuvieron visitas (antes "hoy" era el último día CON visitas, aunque fuera de hace una semana).
+      const M = v.dias || {}, F0 = Object.keys(M).sort()[0], dias = []; for (let d = 89; d >= 0; d--) { const f = diaArg(d); if (F0 && f >= F0) dias.push([f, M[f] || { dispositivos: 0, entradas: 0 }]); }
+      const hoy = M[hoyISO()] || null;
       const sem = dias.slice(-7).reduce((t, [, x]) => t + (x.entradas || 0), 0);
       const top = (u.semana && u.semana.length ? u.semana : u.total || []).slice(0, 8).map(([n, c]) => ({ nombre: String(n).replace(/^[^·]*·\s*/, ''), n: c }));
       Object.assign(app(a.nombre), { personasWeb: v.dispositivos || 0, entradasWeb: v.entradas || 0, entradasHoyWeb: hoy ? hoy.entradas : 0, personasHoyWeb: hoy ? hoy.dispositivos : 0, entradasSemWeb: sem, masUsado: top,
@@ -681,7 +666,7 @@ let cultsPCvisto = (previo && previo.cultsPCvisto) || 0; try { cultsPCvisto = Ma
 for (const [n, f] of [['AdMob', admob], ['Playgama Ad', playgamaAd], ['AdSense', adsense], ['Google Play', play], ['YouTube', youtube], ['Clics', clics], ['Estoy viva', viva], ['Portales', portales], ['Cults3D', cults], ['Apps en camino', enCamino], ['Estadísticas web', estadisticas], ['Sugerencias', sugerencias], ['MundoLEDs', mundoleds], ['Estrellas en la web', votosFichas]]) {
   if (!corre(IDS[n])) { const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) { secciones.push(p); continue; } }
   if (n === 'Cults3D' && FUENTE !== 'cults' && Date.now() < cultsProximo && !cultsPCnuevo()) { const p = previo && previo.secciones.find(s => s.id === 'cults'); if (p) { secciones.push(p); continue; } }
-  const t0 = Date.now(); PASO_HASTA = (n === 'Clics' || n === 'Estoy viva') ? t0 + 120e3 : Infinity;
+  const t0 = Date.now();
   if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_ESPERA_ERROR; // si sale bien se corrige abajo
   try { const sec = await f(); if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_CADA; console.log(`${n}: ${((Date.now() - t0) / 1000).toFixed(1)} s`); sec.buscado = new Date().toISOString(); sec.cuando ||= { hasta: 'instante' }; secciones.push(sec); } catch (e) { errores.push(n + ': ' + e.message); const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) secciones.push({ ...p, viejo: true, error: e.message }); }
 }
@@ -705,6 +690,9 @@ for (const s of secciones) for (const it of s.items) if (it.num != null && !it.s
     secciones.push({ id: 'salud', titulo: 'Salud de las apps', icono: '🩺', items, buscado: new Date().toISOString(), cuando: { hasta: 'instante', nota: 'aprobación de anuncios en AdMob' } });
   } else { const p = previo && previo.secciones.find(x => x.id === 'salud'); if (p) secciones.push(p); }
 }
+// Celus por día: el historial se rehace con lo que dice el contador (antes quedaban ceros falsos de cuando no contestaba).
+for (const [n, sr] of Object.entries(secciones.find(s => s.id === 'viva')?.series || {})) { const h = (hist['viva|' + n] ||= {}); for (const x of sr) if (x.n != null) { if (x.n || h[x.fecha] != null) h[x.fecha] = x.n; } else delete h[x.fecha]; }
+guardarPedidos();
 const avisos = [];
 { const sg = secciones.find(x => x.id === 'sugerencias'); if (sg?.nuevas > 0) avisos.push(`💡 ${sg.nuevas} sugerencia${sg.nuevas > 1 ? 's' : ''} nueva${sg.nuevas > 1 ? 's' : ''} desde las apps`); }
 for (const s of secciones) for (const it of s.items) if (it.estado === 'alerta') avisos.push(`${s.titulo}: ${it.nombre} — ${it.valor}`);
