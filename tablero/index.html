@@ -1089,6 +1089,9 @@ document.addEventListener('click', e => { // leyenda de los gráficos de líneas
 // ⚙️ Configuración: claves para la PC. Se cifran con la llave pública de la PC (RSA-OAEP) y se firman con la llave del tablero.
 // Regla de Emanuel (19/12/2026): cada clave nueva se agrega ARRIBA de todo, y al mostrarlas van primero las que faltan cargar.
 const CLAVES_PC = [
+  ['GMAIL_VZ_CLAVE', 'Modelos 3D · Contraseña de aplicación de Gmail (vikingzone3d)', 'Con la cuenta vikingzone3d: myaccount.google.com/apppasswords → nombre "Modelos 3D" → Crear → copiar las 16 letras. Con esto la web manda los mails de las ventas desde ese Gmail'],
+  ['PAYPAL_CLIENT_ID', 'Modelos 3D · Client ID de PayPal', 'developer.paypal.com → Apps & Credentials → Live → tu app → Client ID'],
+  ['PAYPAL_SECRET', 'Modelos 3D · Secret de PayPal', 'Mismo lugar, Secret. Cuando están los dos, la web ya puede cobrar con PayPal'],
   ['PEDIGO_MP_CLIENT_ID', 'PediGo · Client ID de Mercado Pago (cuenta VikingZone)', 'mercadopago.com.ar/developers con la cuenta de vikingzone3d → Tus integraciones → PediGo → Credenciales de producción → Client ID (son solo números)'],
   ['PEDIGO_MP_SECRET', 'PediGo · Client Secret de Mercado Pago (cuenta VikingZone)', 'Mismo lugar, Client Secret. Cuando están las dos, los locales de PediGo ya pueden conectar su Mercado Pago'],
   ['EXHALE_TURNOS_ADMIN', 'Exhale · Clave del administrador de la agenda de turnos', 'La que elegiste con el link de un solo uso (vikingzone.app/exhale/turnos/?reset=…). Se guarda acá para no perderla; ojo que Chrome intenta poner la del tablero en todo vikingzone.app'],
