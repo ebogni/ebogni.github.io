@@ -697,6 +697,10 @@ for (const s of secciones) for (const it of s.items) if (it.num != null && !it.s
 // Celus por día: el historial se rehace con lo que dice el contador (antes quedaban ceros falsos de cuando no contestaba).
 for (const [n, sr] of Object.entries(secciones.find(s => s.id === 'viva')?.series || {})) { const h = (hist['viva|' + n] ||= {}); for (const x of sr) if (x.n != null) { if (x.n || h[x.fecha] != null) h[x.fecha] = x.n; } else delete h[x.fecha]; }
 guardarPedidos();
+// 🔵 PasaLED: cómo le va a la gente con los carteles Bluetooth (BETA). Los guarda vikingzone.app/pasaled-ble/ y acá se lee el resumen del disco.
+try { const { execFileSync } = await import('child_process'); const m = JSON.parse(execFileSync('php', [TDIR + '../pasaled-ble/index.php', 'json'], { encoding: 'utf8', timeout: 20000, maxBuffer: 40e6 }));
+  app('PasaLED').carteles = m.slice(0, 40).map(x => ({ modelo: x.modelo, compatible: x.compatible, bien: x.bien, mal: x.mal, no: x.no, ultimo: x.ultimo, informes: x.informes.slice(-5).reverse().map(i => ({ fecha: i.fecha, resultado: i.resultado, celu: i.celu, comentario: i.comentario, contacto: i.contacto, error: i.error })) }));
+} catch (e) { console.log('Carteles Bluetooth: ' + e.message); }
 const avisos = [];
 { const sg = secciones.find(x => x.id === 'sugerencias'); if (sg?.nuevas > 0) avisos.push(`💡 ${sg.nuevas} sugerencia${sg.nuevas > 1 ? 's' : ''} nueva${sg.nuevas > 1 ? 's' : ''} desde las apps`); }
 for (const s of secciones) for (const it of s.items) if (it.estado === 'alerta') avisos.push(`${s.titulo}: ${it.nombre} — ${it.valor}`);
