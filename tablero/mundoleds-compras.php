@@ -16,7 +16,12 @@ if (!is_array($d) || !in_array($accion, ['leer', 'latido', 'poner', 'borrar'], t
 $h = fopen("$base/mundoleds-compras.json", 'c+'); if (!$h) { http_response_code(500); exit('{"error":"no pude abrir"}'); }
 flock($h, LOCK_EX);
 $t = json_decode(stream_get_contents($h) ?: '', true) ?: []; $t += ['items' => [], 'latido' => 0];
-if ($accion === 'latido') $t['latido'] = (int)(microtime(true) * 1000);
+if ($accion === 'latido') {
+  $t['latido'] = (int)(microtime(true) * 1000);
+  // Si hay varias PC con el complemento, trabaja una sola; si deja de contestar 150 segundos, sigue otra. Así no se carga dos veces el mismo pedido.
+  $pc = substr((string)($d['pc'] ?? ''), 0, 40);
+  if ($pc !== '' && (($t['pc'] ?? '') === $pc || ($t['pcHasta'] ?? 0) < time())) { $t['pc'] = $pc; $t['pcHasta'] = time() + 150; }
+}
 if ($accion === 'poner' || $accion === 'borrar') {
   $id = (string)($d['id'] ?? ''); if (!preg_match('/^c\d{10,16}$/', $id)) { http_response_code(400); exit('{"error":"id"}'); }
   if ($accion === 'borrar') unset($t['items'][$id]);
@@ -25,4 +30,4 @@ if ($accion === 'poner' || $accion === 'borrar') {
 }
 if ($accion !== 'leer') { rewind($h); ftruncate($h, 0); fwrite($h, json_encode($t, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); fflush($h); }
 flock($h, LOCK_UN);
-$t['items'] = (object)$t['items']; echo json_encode($t, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$t['complemento'] = trim((string)@file_get_contents("$base/mundoleds-complemento.version")); $t['items'] = (object)$t['items']; echo json_encode($t, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
