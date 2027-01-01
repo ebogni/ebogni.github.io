@@ -567,6 +567,8 @@ async function estadisticas() {
   }
   // Página principal (vikingzone.app): de dónde llega la gente.
   try { const p = await fetch('https://vikingzone.app/visitas.php').then(r => r.json());
+    // 🏠 Cuántos vieron la tarjeta de cada app en la portada y cuántos tocaron un botón (1/1/2027). Estas cinco no se contaban hasta el 31/12/2026.
+    for (const a of F.viva?.apps || []) if (p.apps?.[a.clave] != null) app(a.nombre).portada = { vis: p.apps[a.clave] || 0, ent: p.clics?.[a.clave] || 0, desde: ['karton', 'bichos', 'relojito', 'qprint', 'pedigo'].includes(a.clave) ? '31/12' : '' };
     const vs = Object.entries(p.vias || {}).sort((x, y) => y[1] - x[1]);
     if (vs.length) { items.push({ nombre: '🏠 Página principal', valor: fmt(p.portal || 0), unidad: 'visitas', detalle: 'De dónde llegan (desde el 5/12/2026)' });
       for (const [n, c] of vs.slice(0, 8)) items.push({ nombre: '📍 ' + NOMBRE_VIA(n), valor: fmt(c), unidad: 'visitas', sub: true }); }
@@ -674,6 +676,12 @@ for (const [n, f] of [['AdMob', admob], ['Playgama Ad', playgamaAd], ['AdSense',
   if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_ESPERA_ERROR; // si sale bien se corrige abajo
   try { const sec = await f(); if (n === 'Cults3D') cultsProximo = Date.now() + CULTS_CADA; console.log(`${n}: ${((Date.now() - t0) / 1000).toFixed(1)} s`); sec.buscado = new Date().toISOString(); sec.cuando ||= { hasta: 'instante' }; secciones.push(sec); } catch (e) { errores.push(n + ': ' + e.message); const p = previo && previo.secciones.find(s => s.id === IDS[n]); if (p) secciones.push({ ...p, viejo: true, error: e.message }); }
 }
+// 🎮 Partidas en Playgama (1/1/2027): playgama-juegos.json, en esta carpeta privada: { cuando, juegos: { nombre: { personas, dias: { fecha: partidas } } } }.
+try { const g = JSON.parse(fs.readFileSync(DIR + 'playgama-juegos.json', 'utf8').replace(/^\uFEFF/, '')), c = new Date(new Date(g.cuando) - 3 * 3600e3).toISOString();
+  for (const [n, j] of Object.entries(g.juegos || {})) { const D = j.dias || {}, F0 = Object.keys(D).sort()[0], serie = []; if (!F0) continue;
+    for (let d = 29; d >= 0; d--) { const f = diaArg(d); if (f >= F0) serie.push({ fecha: f, n: D[f] || 0 }); }
+    app(n).playgama = { personas: j.personas || 0, partidas: serie.reduce((t, x) => t + x.n, 0), sem: serie.slice(-7).reduce((t, x) => t + x.n, 0), hoy: D[hoyISO()] || 0, serie, cuando: c.slice(8, 10) + '/' + c.slice(5, 7) + ' a las ' + c.slice(11, 16) }; }
+} catch (e) { if (e.code !== 'ENOENT') errores.push('Partidas de Playgama: ' + e.message); }
 // Lo que dejó la publicidad web, sumado a cada app (ganWebHoy / ganWebSem / ganWebMes) y en qué redes está cada una.
 for (const a of Object.values(APPS)) { delete a.ganWebHoy; delete a.ganWebSem; delete a.ganWebMes; delete a.redesWeb; }
 for (const r of Object.values(PUBWEB)) {
