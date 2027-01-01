@@ -294,6 +294,15 @@ function lineas(series, unidad, desde) { // desde: 'min' = el eje arranca cerca 
   const info = ns.map(k => { const v = series[k].map(x => x.n ?? 0), sd = series[k].filter(x => x.n == null).length, t = v.reduce((a, b) => a + b, 0), p = Math.max(...v), d = series[k][v.indexOf(p)]?.fecha || ''; const esHoy = series[k][v.length - 1].fecha === hoyA; return `${esHoy ? 'Hoy' : 'Último día'} ${num(v[v.length - 1])} · ${esHoy ? 'ayer' : 'el anterior'} ${num(v[v.length - 2] || 0)} · ${desde === 'min' ? '+' + num(v[v.length - 1] - v[0]) : num(t)} en ${v.length} días · pico ${num(p)}${p ? ' el ' + d.slice(8) + '/' + d.slice(5, 7) : ''}${sd ? ` · ${sd} días sin dato` : ''}`; });
   return `<div class="lineas">` + g + `</svg><div class="ley-info" hidden></div><div class="leyenda">${ns.map((k, j) => `<button class="ley" data-s="${j}" data-info="${esc(info[j])}" title="Tocá para ver solo esta"><i style="background:${COLORES[j % COLORES.length]}"></i>${esc(k)}</button>`).join('')}</div></div>`;
 }
+// Series de todas las apps con uso, en los mismos días. La que no avisa desde la app (sin Play todavía) entra con la gente de su web.
+function todasJuntas(SV, A) {
+  const out = {}, dias = (Object.values(SV || {}).find(s => s && s.length) || []).map(x => x.fecha); if (!dias.length) return out;
+  for (const [n, s] of Object.entries(SV)) if (!sinViva(s)) out[n.split(':')[0]] = s;
+  for (const a of A) { const n = a.nombre.split(':')[0]; if (out[n] || Object.keys(out).some(k => mismaApp(k, a.nombre)) || !(a.serieWeb || []).some(x => x.n)) continue;
+    const m = Object.fromEntries(a.serieWeb.map(x => [x.fecha, x.n])); out[n + ' (web)'] = dias.map(f => ({ fecha: f, n: m[f] || 0 })); }
+  const tot = s => s.reduce((t, x) => t + (x.n || 0), 0);
+  return Object.fromEntries(Object.entries(out).sort((x, y) => tot(y[1]) - tot(x[1])));
+}
 // Barras horizontales para cualquier lista de números.
 const nro = v => { if (typeof v === 'number') return v; if (/^\s*\d{1,4}[-\/]\d{1,2}[-\/]\d/.test(String(v ?? ''))) return null; const t = String(v ?? '').replace(/[^\d.,-]/g, ''); if (!t) return null; const x = parseFloat(t.replace(/\./g, '').replace(',', '.')); return isNaN(x) ? null : x; };
 function hbarras(filas) {
@@ -765,6 +774,8 @@ function pintar(D) {
     if (D.pedidos3d) { const { pres, ped } = p3Datos(D), n = pres.filter(b => b.est === 'abierto').length + ped.filter(p => p.est3 === 'abierto').length; m += ficha('pedidos3d', '🖨️', 'Pedidos 3D', num(n), 'pedidos en marcha', ''); }
     if (cam.length) m += ficha('camino', '🛠️', 'Apps en camino', cam.length, cam.map(c => esc(c.nombre.split(' (')[0])).join(' · '), '');
     (D.proyectos || []).forEach((p, i) => { const C = p.cuotas || [], cob = C.filter(c => c.cobrada).reduce((t, c) => t + c.usd, 0), tot = p.totalUSD || C.reduce((t, c) => t + c.usd, 0); m += ficha('proy:' + i, '💼', p.nombre, ud(cob), 'cobrado de ' + ud(tot), progreso(cob, tot, Math.round(cob / (tot || 1) * 100) + '% cobrado', 'var(--sube)') + (p.avance ? progreso(p.avance.hechas, p.avance.total, p.avance.pct + '% desarrollado', 'var(--azul)') : ''), 'var(--sube)'); });
+    // 📊 Comparación de todas las apps juntas, con la leyenda que se toca para dejar una sola (la pidió Emanuel de vuelta acá el 1/1/2027).
+    { const J = todasJuntas(SEC('viva')?.series, A); if (Object.keys(J).length) h += `<section class="card ancha" data-k="juntas" style="margin-bottom:14px"><h2>📊 Todas las apps juntas <small>celus por día, últimos 30 días</small>${rf('viva')}</h2><p class="ayuda">Tocá una app para ver solo esa. Tocala de nuevo y vuelven todas.</p>${lineas(J, 'personas')}</section>`; }
     h += `<h2 class="titulo">Tocá un proyecto para ver solo lo suyo</h2><div class="mosaicos">${m}</div>`;
     if (sugPend.length) h += `<div class="grilla">${tarjeta(sug, H)}</div>`;
   }
