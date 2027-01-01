@@ -298,7 +298,9 @@ function lineas(series, unidad, desde) { // desde: 'min' = el eje arranca cerca 
 function todasJuntas(SV, A) {
   const out = {}, dias = (Object.values(SV || {}).find(s => s && s.length) || []).map(x => x.fecha); if (!dias.length) return out;
   for (const [n, s] of Object.entries(SV)) if (!sinViva(s)) out[n.split(':')[0]] = s;
-  for (const a of A) { const n = a.nombre.split(':')[0]; if (out[n] || Object.keys(out).some(k => mismaApp(k, a.nombre)) || !(a.serieWeb || []).some(x => x.n)) continue;
+  for (const a of A) { const n = a.nombre.split(':')[0]; if (!(a.serieWeb || []).some(x => x.n)) continue;
+    if (!a.play) delete out[n]; // sin Play manda la gente de la web, igual que en la ficha de la app (KARTón daba 9 acá y 31 allá)
+    else if (out[n] || Object.keys(out).some(k => mismaApp(k, a.nombre))) continue;
     const m = Object.fromEntries(a.serieWeb.map(x => [x.fecha, x.n])); out[n + ' (web)'] = dias.map(f => ({ fecha: f, n: m[f] || 0 })); }
   const tot = s => s.reduce((t, x) => t + (x.n || 0), 0);
   return Object.fromEntries(Object.entries(out).sort((x, y) => tot(y[1]) - tot(x[1])));
